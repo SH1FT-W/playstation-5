@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 26.11.5 – 28.11.2026
 
 - **New:** Sensor "Latest trophy" with the name of the most recently earned trophy. Attributes: `description`,
   `grade` (platinum, gold, silver, bronze), `game`, `icon_url`, `earned_at` and `rarity` (share of players who
