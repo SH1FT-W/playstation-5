@@ -50,6 +50,12 @@ API_HEADERS = {"Accept-Language": "de-DE,de;q=0.9", "Country": "DE", "User-Agent
 PROFILE_URL = "https://m.np.playstation.com/api/userProfile/v1/internal/users/{account_id}/profiles"
 PRESENCE_URL = "https://m.np.playstation.com/api/userProfile/v2/internal/users/{account_id}/basicPresences"
 TROPHY_URL = "https://m.np.playstation.com/api/trophy/v1/users/{account_id}/trophySummary"
+# Latest trophy (#2): the most recently updated title, the user's trophies in it, and the title's trophy texts
+TITLES_URL = "https://m.np.playstation.com/api/trophy/v1/users/{account_id}/trophyTitles"
+EARNED_URL = (
+    "https://m.np.playstation.com/api/trophy/v1/users/{account_id}/npCommunicationIds/{np_id}/trophyGroups/all/trophies"
+)
+TITLE_TROPHIES_URL = "https://m.np.playstation.com/api/trophy/v1/npCommunicationIds/{np_id}/trophyGroups/all/trophies"
 
 
 async def async_token_from_npsso(session: aiohttp.ClientSession, npsso: str) -> dict[str, Any]:
@@ -150,8 +156,11 @@ class PSNClient:
         account_id: str,
         refresh_token: str,
         on_new_token: Callable[[dict[str, Any]], None],
+        language: str = "de",
     ) -> None:
         self._session = session
+        # Trophy names and descriptions follow the HA language (Sony falls back to English for unknown ones)
+        self._text_language = text_language(language)
         self.account_id = account_id
         self._refresh_token = refresh_token
         self._on_new_token = on_new_token
@@ -196,8 +205,12 @@ class PSNClient:
             self.refresh_expires_at = now + float(token["refresh_token_expires_in"])
         self._on_new_token({"refresh_token": self._refresh_token, "refresh_expires_at": self.refresh_expires_at})
 
-    async def _get(self, url: str, params: dict[str, str] | None = None) -> dict[str, Any]:
+    async def _get(
+        self, url: str, params: dict[str, str] | None = None, *, language: str | None = None
+    ) -> dict[str, Any]:
         headers = API_HEADERS | {"Authorization": f"Bearer {await self._token()}"}
+        if language:
+            headers["Accept-Language"] = language
         try:
             async with asyncio.timeout(20):
                 resp = await self._session.get(url, params=params, headers=headers)
@@ -222,6 +235,54 @@ class PSNClient:
     async def trophies(self) -> dict[str, Any]:
         return await self._get(TROPHY_URL.format(account_id=self.account_id))
 
+    async def latest_trophy(self) -> dict[str, Any]:
+        """Most recently earned trophy, or {} if the account has none.
+
+        Sony lists trophy titles newest update first, so the latest trophy sits in the first title. Three requests:
+        the title list, the user's earned trophies in that title (time, rarity) and the title's texts (name, icon).
+        """
+        titles = await self._get(TITLES_URL.format(account_id=self.account_id), {"limit": "1", "offset": "0"})
+        title = next(iter(titles.get("trophyTitles") or []), None)
+        if not title or not title.get("npCommunicationId"):
+            return {}
+        np_id = str(title["npCommunicationId"])
+        # PS5 titles use "trophy2", PS4/PS3/Vita titles "trophy"
+        params = {"npServiceName": str(title.get("npServiceName") or "trophy2")}
+        earned = await self._get(EARNED_URL.format(account_id=self.account_id, np_id=np_id), params)
+        mine = [t for t in earned.get("trophies") or [] if t.get("earned") and t.get("earnedDateTime")]
+        if not mine:
+            return {}
+        # ISO timestamps from Sony (all UTC, "Z") sort correctly as text
+        last = max(mine, key=lambda t: str(t["earnedDateTime"]))
+        texts = await self._get(TITLE_TROPHIES_URL.format(np_id=np_id), params, language=self._text_language)
+        info: dict[str, Any] = next(
+            (t for t in texts.get("trophies") or [] if t.get("trophyId") == last.get("trophyId")), {}
+        )
+        return {
+            "name": info.get("trophyName"),
+            "description": info.get("trophyDetail"),
+            "grade": last.get("trophyType") or info.get("trophyType"),
+            "game": title.get("trophyTitleName"),
+            "icon_url": info.get("trophyIconUrl"),
+            "earned_at": last.get("earnedDateTime"),
+            "rarity": _rate(last.get("trophyEarnedRate")),
+        }
+
     async def profile(self) -> dict[str, Any]:
         data = await self._get(PROFILE_URL.format(account_id=self.account_id))
         return dict(data)
+
+
+def text_language(language: str) -> str:
+    """Accept-Language for Sony's trophy texts from the HA language ("de", "en-GB" ...), English as fallback."""
+    lang = (language or "en").replace("_", "-")
+    primary = lang.split("-")[0].lower()
+    return f"{lang},{primary};q=0.9,en;q=0.8" if primary != "en" else f"{lang},en;q=0.9"
+
+
+def _rate(value: Any) -> float | None:
+    """Sony sends the earned rate as text ("12.3")."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None

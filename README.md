@@ -69,7 +69,7 @@ IDs for a console named "PlayStation 5". Names are in English and German.
 | `update.playstation_5_system_software` | Installed version against Sony's latest, with release notes. |
 
 <details>
-<summary>With the PSN login (12 more)</summary>
+<summary>With the PSN login (13 more)</summary>
 
 | Entity | Shows |
 |:--|:--|
@@ -78,6 +78,7 @@ IDs for a console named "PlayStation 5". Names are in English and German.
 | `sensor.playstation_5_online_status`, `_last_online`, `_online_id` | Your PSN profile |
 | `sensor.playstation_5_trophy_level`, `_trophy_level_progress` | Trophy level |
 | `sensor.playstation_5_platinum_trophies`, `_gold_`, `_silver_`, `_bronze_trophies` | Trophy counts |
+| `sensor.playstation_5_latest_trophy` | Latest earned trophy, attributes `description`, `grade`, `game`, `icon_url`, `earned_at`, `rarity` (earned rate in %) |
 | `sensor.playstation_5_psn_login_expires` | When the current login token runs out |
 | `binary_sensor.playstation_5_playstation_plus` | PS Plus active |
 | `image.playstation_5_game_cover`, `image.playstation_5_avatar` | Cover and avatar |

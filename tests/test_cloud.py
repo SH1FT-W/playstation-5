@@ -54,6 +54,56 @@ PROFILE = {
     "isPlus": True,
     "avatars": [{"size": "s", "url": "s.png"}, {"size": "xl", "url": "xl.png"}],
 }
+NP_ID = "NPWR99999_00"
+TITLES = {
+    "trophyTitles": [
+        {
+            "npServiceName": "trophy2",
+            "npCommunicationId": NP_ID,
+            "trophyTitleName": "Example Racer",
+            "trophyTitlePlatform": "PS5",
+            "lastUpdatedDateTime": "2026-11-28T20:15:00Z",
+        }
+    ],
+    "totalItemCount": 40,
+}
+EARNED = {
+    "trophies": [
+        {"trophyId": 0, "earned": False, "trophyType": "platinum", "trophyEarnedRate": "1.2"},
+        {
+            "trophyId": 3,
+            "earned": True,
+            "earnedDateTime": "2026-11-28T20:14:00Z",
+            "trophyType": "gold",
+            "trophyEarnedRate": "4.7",
+        },
+        {
+            "trophyId": 1,
+            "earned": True,
+            "earnedDateTime": "2026-11-20T09:00:00Z",
+            "trophyType": "bronze",
+            "trophyEarnedRate": "80.0",
+        },
+    ]
+}
+TITLE_TROPHIES = {
+    "trophies": [
+        {
+            "trophyId": 1,
+            "trophyType": "bronze",
+            "trophyName": "First Lap",
+            "trophyDetail": "Finish a race",
+            "trophyIconUrl": "https://image.api.playstation.com/t1.png",
+        },
+        {
+            "trophyId": 3,
+            "trophyType": "gold",
+            "trophyName": "Welcome to the Coast",
+            "trophyDetail": "Reach the coast for the first time",
+            "trophyIconUrl": "https://image.api.playstation.com/t3.png",
+        },
+    ]
+}
 INFO_PAGE = (
     "<html><h2>Neueste Updates</h2><p>Version: 26.06-14.20.00</p><p>Wir haben die Stabilität verbessert.</p>"
     "<h3>Frühere Systemsoftware-Updates</h3><p>Version: 26.06-14.10.00</p><p>Alt.</p></html>"
@@ -66,6 +116,9 @@ def mock_psn(
     token_status: int = 200,
     presence: dict[str, Any] = PRESENCE,
     refresh_expires_in: int | None = 5_184_000,
+    trophies: dict[str, Any] = TROPHIES,
+    titles: dict[str, Any] | None = None,
+    titles_status: int = 200,
 ) -> None:
     mock.clear_requests()
     token = {"access_token": "acc", "expires_in": 3600, "refresh_token": "refresh-2"}
@@ -73,8 +126,11 @@ def mock_psn(
         token["refresh_token_expires_in"] = refresh_expires_in
     mock.post(psn.TOKEN_URL, status=token_status, json=token)
     mock.get(psn.PRESENCE_URL.format(account_id=ACCOUNT), json=presence)
-    mock.get(psn.TROPHY_URL.format(account_id=ACCOUNT), json=TROPHIES)
+    mock.get(psn.TROPHY_URL.format(account_id=ACCOUNT), json=trophies)
     mock.get(psn.PROFILE_URL.format(account_id=ACCOUNT), json=PROFILE)
+    mock.get(psn.TITLES_URL.format(account_id=ACCOUNT), status=titles_status, json=TITLES if titles is None else titles)
+    mock.get(psn.EARNED_URL.format(account_id=ACCOUNT, np_id=NP_ID), json=EARNED)
+    mock.get(psn.TITLE_TROPHIES_URL.format(np_id=NP_ID), json=TITLE_TROPHIES)
     mock.get(INFO_URL.format(locale="en-us"), text=INFO_PAGE)
     mock.get("https://image.api.playstation.com/fc26.png", content=b"png")
 
@@ -427,3 +483,106 @@ async def test_no_cover_while_ps5_off(
     mock_psn(aioclient_mock)
     await _setup(hass)  # PS5 in rest mode
     assert hass.states.get("image.ps5_123_game_cover").state == "unknown"
+
+
+def _title_calls(mock: AiohttpClientMocker) -> int:
+    return sum(1 for call in mock.mock_calls if str(call[1]).startswith(psn.TITLES_URL.format(account_id=ACCOUNT)))
+
+
+async def test_latest_trophy(hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker) -> None:
+    """Name as state, details as attributes, icon as picture: the newest earned trophy of the newest title (#2)."""
+    mock_psn(aioclient_mock)
+    await _setup(hass)
+    state = hass.states.get("sensor.ps5_123_latest_trophy")
+    assert state.state == "Welcome to the Coast"
+    assert state.attributes["description"] == "Reach the coast for the first time"
+    assert state.attributes["grade"] == "gold"
+    assert state.attributes["game"] == "Example Racer"
+    assert state.attributes["icon_url"] == "https://image.api.playstation.com/t3.png"
+    assert state.attributes["entity_picture"] == "https://image.api.playstation.com/t3.png"
+    assert state.attributes["earned_at"] == "2026-11-28T20:14:00Z"
+    assert state.attributes["rarity"] == 4.7
+    calls = [str(c[1]) for c in aioclient_mock.mock_calls]
+    assert any("npServiceName=trophy2" in c and "/users/" in c and NP_ID in c for c in calls)
+
+
+async def test_latest_trophy_texts_in_ha_language(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Trophy texts are requested in the HA language, not the fixed German of the other PSN calls (#2)."""
+    hass.config.language = "en-GB"
+    mock_psn(aioclient_mock)
+    await _setup(hass)
+    text_calls = [
+        c for c in aioclient_mock.mock_calls if str(c[1]).startswith(psn.TITLE_TROPHIES_URL.format(np_id=NP_ID))
+    ]
+    assert text_calls
+    assert all(c[3]["Accept-Language"].startswith("en-GB") for c in text_calls)
+
+
+def test_text_language() -> None:
+    assert psn.text_language("de") == "de,de;q=0.9,en;q=0.8"
+    assert psn.text_language("pt-BR") == "pt-BR,pt;q=0.9,en;q=0.8"
+    assert psn.text_language("en") == "en,en;q=0.9"
+
+
+async def test_latest_trophy_only_when_counts_change(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The three extra requests run only in a trophy round whose counts differ from the last fetch."""
+    mock_psn(aioclient_mock)
+    entry = await _setup(hass)
+    coordinator = entry.runtime_data.psn
+    assert _title_calls(aioclient_mock) == 1
+    await coordinator.async_refresh()  # ordinary minute: no trophy request at all
+    coordinator._round = 0
+    await coordinator.async_refresh()  # trophy round, same counts
+    assert _title_calls(aioclient_mock) == 1
+    more = {**TROPHIES, "earnedTrophies": {**TROPHIES["earnedTrophies"], "gold": 81}}
+    mock_psn(aioclient_mock, trophies=more)
+    coordinator._round = 0
+    await coordinator.async_refresh()
+    assert _title_calls(aioclient_mock) == 1  # counts changed → fetched again (calls were cleared)
+    assert hass.states.get("sensor.ps5_123_latest_trophy").state == "Welcome to the Coast"
+
+
+async def test_latest_trophy_failure_keeps_rest(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Sony failing on the trophy list leaves the other values alone; the next trophy round tries again."""
+    mock_psn(aioclient_mock, titles_status=500)
+    entry = await _setup(hass)
+    assert hass.states.get("sensor.ps5_123_trophy_level").state == "312"
+    assert hass.states.get("sensor.ps5_123_latest_trophy").state == "unknown"
+    coordinator = entry.runtime_data.psn
+    mock_psn(aioclient_mock)
+    await coordinator.async_refresh()  # not a trophy round: no retry yet
+    assert _title_calls(aioclient_mock) == 0
+    coordinator._round = 0
+    await coordinator.async_refresh()
+    assert hass.states.get("sensor.ps5_123_latest_trophy").state == "Welcome to the Coast"
+
+
+async def test_latest_trophy_none_yet(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A fresh account without trophy titles: the sensor stays unknown."""
+    mock_psn(aioclient_mock, titles={"trophyTitles": [], "totalItemCount": 0})
+    await _setup(hass)
+    state = hass.states.get("sensor.ps5_123_latest_trophy")
+    assert state.state == "unknown" and state.attributes["grade"] is None
+
+
+async def test_latest_trophy_ps4_title(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    """PS4 titles need npServiceName=trophy; a title without earned trophies gives nothing."""
+    titles = {"trophyTitles": [{**TITLES["trophyTitles"][0], "npServiceName": "trophy"}]}
+    aioclient_mock.get(psn.TITLES_URL.format(account_id=ACCOUNT), json=titles)
+    aioclient_mock.get(
+        psn.EARNED_URL.format(account_id=ACCOUNT, np_id=NP_ID), json={"trophies": [{"trophyId": 0, "earned": False}]}
+    )
+    client = psn.PSNClient(async_get_clientsession(hass), ACCOUNT, "refresh", lambda _: None)
+    client.store({"access_token": "acc", "expires_in": 3600})
+    assert await client.latest_trophy() == {}
+    last_call = str(aioclient_mock.mock_calls[-1][1])
+    assert "npServiceName=trophy" in last_call and "trophy2" not in last_call
+    assert psn._rate("n/a") is None

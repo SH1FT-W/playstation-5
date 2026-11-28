@@ -99,6 +99,9 @@
       "trophies_bronze": {
         "name": "Bronze trophies"
       },
+      "latest_trophy": {
+        "name": "Latest trophy"
+      },
       "online_id": {
         "name": "Online ID"
       },

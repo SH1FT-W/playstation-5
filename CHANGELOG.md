@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **New:** Sensor "Latest trophy" with the name of the most recently earned trophy. Attributes: `description`,
+  `grade` (platinum, gold, silver, bronze), `game`, `icon_url`, `earned_at` and `rarity` (share of players who
+  earned it, in %); the trophy icon is the sensor's picture. It is fetched only when one of the trophy counts
+  changed, so it costs no extra requests while nothing new is earned. Name and description come in the Home
+  Assistant language. Refs #2
+
 ## 26.11.4 – 26.11.2026
 
 - **Fix:** The current game and its cover also show while the PSN profile is set to "appear offline". Sony still

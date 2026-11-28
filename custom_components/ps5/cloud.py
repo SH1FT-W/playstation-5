@@ -1,5 +1,7 @@
 """Optionaler PSN-Cloud-Teil: Präsenz (laufendes Spiel, Online-Status) jede Minute, Trophäen/Profil alle 15 Minuten.
 
+The latest trophy (three more requests) is only fetched when the trophy counts changed since the last fetch.
+
 Fällt die Cloud aus, bleiben nur diese Entitäten unbekannt – Steuerung und An/Aus laufen lokal weiter.
 Das Erneuerungs-Token läuft fest ~10 Tage nach dem NPSSO-Tausch ab (die stündliche Erneuerung verlängert nicht, live
 13.–25.10.2026). Darum bleibt das NPSSO gespeichert und liefert kurz vor Ablauf selbst ein neues. Erst wenn Sony das
@@ -69,6 +71,9 @@ class PSNData:
     presence: dict[str, Any] = field(default_factory=dict)
     trophies: dict[str, Any] = field(default_factory=dict)
     profile: dict[str, Any] = field(default_factory=dict)
+    # Most recently earned trophy and the trophy counts it was fetched for (only fetched again when they change)
+    latest_trophy: dict[str, Any] = field(default_factory=dict)
+    latest_for: dict[str, Any] | None = None
 
     @property
     def game(self) -> dict[str, Any]:
@@ -110,6 +115,7 @@ class PSNCoordinator(DataUpdateCoordinator[PSNData]):
             str(entry.data[CONF_PSN_ACCOUNT_ID]),
             str(entry.data[CONF_PSN_TOKEN]),
             self._save_token,
+            hass.config.language,
         )
         self.client.refresh_expires_at = entry.data.get(CONF_PSN_EXPIRES)
         self._round = 0
@@ -166,12 +172,33 @@ class PSNCoordinator(DataUpdateCoordinator[PSNData]):
 
     async def _async_fetch(self, old: PSNData | None) -> PSNData:
         data = PSNData(presence=await self.client.presence())
-        if old is None or self._round % SLOW_EVERY == 0:
+        slow = self._round % SLOW_EVERY == 0
+        if old is None or slow:
             data.trophies = await self.client.trophies()
             data.profile = await self.client.profile()
         else:
             data.trophies, data.profile = old.trophies, old.profile
+        await self._async_latest_trophy(data, old, slow=old is None or slow)
         return data
+
+    async def _async_latest_trophy(self, data: PSNData, old: PSNData | None, *, slow: bool) -> None:
+        """Fetch the latest trophy (three requests) only in a trophy round and only when the counts changed since
+        the last successful fetch, or nothing is known yet. A failed fetch is retried in the next trophy round."""
+        counts = dict(data.trophies.get("earnedTrophies") or {})
+        if old is not None and (not slow or old.latest_for == counts):
+            data.latest_trophy, data.latest_for = old.latest_trophy, old.latest_for
+            return
+        try:
+            data.latest_trophy = await self.client.latest_trophy()
+        except PSNTokenError:
+            raise
+        except PSNError as err:
+            # Keep the last known one; latest_for stays None, so the next trophy round tries again
+            _LOGGER.debug("Latest trophy not available, retrying next round: %s", err)
+            if old is not None:
+                data.latest_trophy = old.latest_trophy
+            return
+        data.latest_for = counts
 
     async def _async_update_data(self) -> PSNData:
         await self._async_renew()

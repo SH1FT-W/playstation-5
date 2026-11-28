@@ -40,6 +40,7 @@ async def async_setup_entry(
     if coordinator.psn:
         entities.append(PlayTimeSensor(coordinator, tracker, "playtime_game_today", week=False, in_game=True))
         entities += [PSNSensor(coordinator, coordinator.psn, d) for d in PSN_SENSORS]
+        entities.append(PSNLatestTrophySensor(coordinator, coordinator.psn, "latest_trophy"))
         entities.append(PSNTokenExpirySensor(coordinator, coordinator.psn, "psn_token_expires"))
     async_add_entities(entities)
 
@@ -157,6 +158,28 @@ class PSNSensor(PSNEntity, SensorEntity):
     @property
     def native_value(self) -> StateType | datetime:
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+class PSNLatestTrophySensor(PSNEntity, SensorEntity):
+    """Most recently earned trophy: its name as the state, details and icon as attributes (#2)."""
+
+    @property
+    def _trophy(self) -> dict[str, Any]:
+        return self.coordinator.data.latest_trophy
+
+    @property
+    def native_value(self) -> str | None:
+        name = self._trophy.get("name")
+        return str(name)[:255] if name else None
+
+    @property
+    def entity_picture(self) -> str | None:
+        return self._trophy.get("icon_url") or None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        trophy = self._trophy
+        return {key: trophy.get(key) for key in ("description", "grade", "game", "icon_url", "earned_at", "rarity")}
 
 
 class PSNTokenExpirySensor(PSNEntity, SensorEntity):

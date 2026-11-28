@@ -46,6 +46,9 @@
       "trophies_bronze": {
         "default": "mdi:trophy-variant-outline"
       },
+      "latest_trophy": {
+        "default": "mdi:trophy-award"
+      },
       "online_id": {
         "default": "mdi:account"
       },
