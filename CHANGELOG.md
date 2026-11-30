@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **New:** More PSN profiles per console, for families sharing a console and friends who play via Remote Play.
+  "Add PSN profile" on the console's entry takes an online ID; the profile is read with the console's PSN login, so
+  no second NPSSO is needed. Each profile gets its own device (connected via the console) with online status, last
+  online, game with cover and platform, trophy level and counts, latest trophy, avatar, "On this PS5" and play time
+  today and this week (counted while the console is on and the profile is on a PS5, per game while it plays one).
+  The two accounts must be PSN friends and the profile's privacy settings must allow it; what Sony hides stays
+  unavailable and is logged once, without a repair. Each profile costs one request a minute plus the trophy round
+  every 15 minutes. Removing a profile also removes its device and play time. Refs #3
+- Tests: adding, changing and removing profiles, hidden and failing profiles, request counts, play time per profile,
+  diagnostics. Refs #3
+
 ## 26.11.5 – 28.11.2026
 
 - **New:** Sensor "Latest trophy" with the name of the most recently earned trophy. Attributes: `description`,

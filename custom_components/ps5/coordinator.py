@@ -66,6 +66,11 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
         self.psn: PSNCoordinator | None = None
         # Play time today / this week, set up in async_setup_entry
         self.playtime: PlayTimeTracker
+        # Play time of the additional PSN profiles (#3) by subentry ID, only with the PSN cloud
+        self.profile_playtime: dict[str, PlayTimeTracker] = {}
+        # Additional profiles this setup started with, and the console's device (via device of the profiles)
+        self.profile_ids: set[str] = set()
+        self.device_id: str | None = None
 
     @property
     def host(self) -> str:

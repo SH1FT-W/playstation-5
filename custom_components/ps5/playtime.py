@@ -4,6 +4,9 @@ Every status poll (5 s) adds the time since the previous poll to the counters, i
 A poll interval that crosses midnight is split at midnight, so the old day keeps its share and the new day starts
 with the rest. Days and weeks (from Monday) follow HA's local time zone. The counters live in a Store, so they
 survive restarts; the time HA itself was down is never counted (nobody knows whether the console was on then).
+
+An additional PSN profile (#3) gets a tracker of its own: it counts while the console is on and the profile is on a
+PS5 according to its PSN presence (fetched every minute), "in game" while that presence lists a game.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 
 if TYPE_CHECKING:
+    from .cloud import PSNProfile
     from .coordinator import PS5Coordinator
 
 STORAGE_VERSION = 1
@@ -29,12 +33,13 @@ SAVE_DELAY = 60
 MAX_GAP = timedelta(minutes=10)
 
 
-def storage_key(entry_id: str) -> str:
-    return f"{DOMAIN}.playtime.{entry_id}"
+def storage_key(entry_id: str, subentry_id: str | None = None) -> str:
+    """The console's counters, or those of an additional profile (its subentry)."""
+    return f"{DOMAIN}.playtime.{entry_id}" + (f".{subentry_id}" if subentry_id else "")
 
 
-async def async_remove_store(hass: HomeAssistant, entry_id: str) -> None:
-    await Store[dict[str, Any]](hass, STORAGE_VERSION, storage_key(entry_id)).async_remove()
+async def async_remove_store(hass: HomeAssistant, entry_id: str, subentry_id: str | None = None) -> None:
+    await Store[dict[str, Any]](hass, STORAGE_VERSION, storage_key(entry_id, subentry_id)).async_remove()
 
 
 def next_midnight(moment: datetime) -> datetime:
@@ -85,10 +90,12 @@ def games_minutes(games: dict[str, float]) -> dict[str, int]:
 
 
 class PlayTimeTracker:
-    def __init__(self, hass: HomeAssistant, coordinator: PS5Coordinator) -> None:
+    def __init__(self, hass: HomeAssistant, coordinator: PS5Coordinator, profile: PSNProfile | None = None) -> None:
         self.hass = hass
         self.coordinator = coordinator
-        key = storage_key(coordinator.config_entry.entry_id)
+        # None: the console's on time; otherwise the time this additional profile plays on it
+        self.profile = profile
+        key = storage_key(coordinator.config_entry.entry_id, profile.subentry_id if profile else None)
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, key)
         today = dt_util.now().date()
         self.day = Period(today)
@@ -97,24 +104,53 @@ class PlayTimeTracker:
         self._last: tuple[datetime, bool, str | None] | None = None
         self._listeners: list[CALLBACK_TYPE] = []
         self._save_due: datetime | None = None
+        # Console tracker only: subentry IDs of all profiles whose play time is stored, so a profile removed while
+        # the entry was not loaded still gets its store deleted at the next setup or with the entry (#3)
+        self.known_profiles: set[str] = set()
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._closed = False
 
     async def async_load(self) -> None:
         stored = await self._store.async_load()
         if stored:
             self.day = Period.from_dict(stored["day"])
             self.week = Period.from_dict(stored["week"])
+            self.known_profiles = {str(sid) for sid in stored.get("profiles") or []}
         self.sample(dt_util.utcnow())
         entry = self.coordinator.config_entry
-        # Via the entry, so the listeners also go away when the setup fails after this point
-        entry.async_on_unload(self.coordinator.async_add_listener(self._on_poll))
-        # Midnight also without a poll, so "today" drops to 0 right away
-        entry.async_on_unload(async_track_time_change(self.hass, self._on_midnight, hour=0, minute=0, second=0))
+        self._unsubs = [
+            self.coordinator.async_add_listener(self._on_poll),
+            # Midnight also without a poll, so "today" drops to 0 right away
+            async_track_time_change(self.hass, self._on_midnight, hour=0, minute=0, second=0),
+        ]
+        # Via the entry as well, so the listeners also go away when the setup fails after this point
+        entry.async_on_unload(self._close)
 
-    async def async_unload(self) -> None:
+    @callback
+    def _close(self) -> None:
+        """Stop counting: no poll may arm a save after the last save or the removal."""
+        self._closed = True
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs = []
+
+    async def async_save(self) -> None:
         await self._store.async_save(self._data())
 
+    async def async_unload(self) -> None:
+        self._close()
+        await self.async_save()
+
+    async def async_remove(self) -> None:
+        """Delete the counters (profile removed); also drops a save that is still pending."""
+        self._close()
+        await self._store.async_remove()
+
     def _data(self) -> dict[str, Any]:
-        return {"day": self.day.as_dict(), "week": self.week.as_dict()}
+        data: dict[str, Any] = {"day": self.day.as_dict(), "week": self.week.as_dict()}
+        if self.profile is None:
+            data["profiles"] = sorted(self.known_profiles)
+        return data
 
     @callback
     def async_add_listener(self, update: CALLBACK_TYPE) -> Callable[[], None]:
@@ -126,11 +162,17 @@ class PlayTimeTracker:
         coordinator = self.coordinator
         if coordinator.last_actual != "on":
             return False, None
+        psn = coordinator.psn
+        cloud = psn.data if psn is not None and psn.last_update_success else None
+        if self.profile is not None:
+            data = cloud.profiles.get(self.profile.account_id) if cloud else None
+            if data is None or data.failed or not data.on_ps5:
+                return False, None
+            return True, (data.game.get("titleName") or None) if data.playing_on_ps5 else None
         status = coordinator.last_status
         game = status.app_name if status else None
-        psn = coordinator.psn
-        if not game and psn is not None and psn.last_update_success and psn.data and psn.data.playing_on_ps5:
-            game = psn.data.game.get("titleName") or None
+        if not game and cloud is not None and cloud.playing_on_ps5:
+            game = cloud.game.get("titleName") or None
         return True, game
 
     @callback
@@ -143,6 +185,8 @@ class PlayTimeTracker:
 
     def sample(self, now: datetime) -> None:
         """Count the time since the previous poll with the state of that poll, then remember the current state."""
+        if self._closed:
+            return
         if self._last is not None:
             since, was_on, was_game = self._last
             if timedelta(0) < now - since <= MAX_GAP:

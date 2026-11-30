@@ -5,7 +5,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    ConfigSubentry,
+    ConfigSubentryFlow,
+    OptionsFlow,
+    SubentryFlowResult,
+)
 from homeassistant.const import CONF_HOST
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -18,12 +27,15 @@ from .const import (
     CONF_ACCOUNT_ID,
     CONF_DISABLE_CLOUD,
     CONF_NPSSO,
+    CONF_ONLINE_ID,
     CONF_PIN,
+    CONF_PSN_ACCOUNT_ID,
     CONF_PSN_CLOUD,
     CONF_PSN_TOKEN,
     CONF_REGIST_KEY,
     CONF_RP_KEY,
     DOMAIN,
+    SUBENTRY_PROFILE,
 )
 from .protocol import (
     PS5AuthError,
@@ -34,7 +46,7 @@ from .protocol import (
     async_get_status,
     async_register,
 )
-from .psn import PSNError, PSNTokenError
+from .psn import ONLINE_ID, PSNError, PSNNotVisibleError, PSNTokenError
 
 _PIN = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.NUMBER))
 _SECRET = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
@@ -77,6 +89,57 @@ class PS5OptionsFlow(OptionsFlow):
         )
 
 
+class PSNProfileFlow(ConfigSubentryFlow):
+    """Additional PSN profile (#3): found by its online ID with the console owner's PSN login."""
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        return await self._async_step_profile("user", user_input, None)
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """New online ID of the same account (renamed on PSN); another account is a new profile."""
+        return await self._async_step_profile("reconfigure", user_input, self._get_reconfigure_subentry())
+
+    async def _async_step_profile(
+        self, step_id: str, user_input: dict[str, Any] | None, subentry: ConfigSubentry | None
+    ) -> SubentryFlowResult:
+        entry = self._get_entry()
+        psn = entry.runtime_data.psn if entry.state is ConfigEntryState.LOADED else None
+        if psn is None or not entry.data.get(CONF_PSN_TOKEN):
+            return self.async_abort(reason="cloud_off")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            online_id = str(user_input[CONF_ONLINE_ID]).strip()
+            if not ONLINE_ID.match(online_id):
+                errors[CONF_ONLINE_ID] = "invalid_online_id"
+            else:
+                try:
+                    account_id, online_id = await psn.client.lookup(online_id)
+                except PSNTokenError:
+                    errors["base"] = "psn_expired"
+                except PSNNotVisibleError:
+                    errors[CONF_ONLINE_ID] = "profile_not_found"
+                except PSNError:
+                    errors["base"] = "psn_unreachable"
+                else:
+                    data = {CONF_ACCOUNT_ID: account_id, CONF_ONLINE_ID: online_id}
+                    if account_id == str(entry.data.get(CONF_PSN_ACCOUNT_ID)):
+                        return self.async_abort(reason="own_account")
+                    if subentry is not None:
+                        if account_id != subentry.unique_id:
+                            return self.async_abort(reason="wrong_account")
+                        return self.async_update_and_abort(entry, subentry, title=online_id, data=data)
+                    if any(sub.unique_id == account_id for sub in entry.subentries.values()):
+                        return self.async_abort(reason="already_configured")
+                    return self.async_create_entry(title=online_id, data=data, unique_id=account_id)
+        default = subentry.data.get(CONF_ONLINE_ID, subentry.title) if subentry else vol.UNDEFINED
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=vol.Schema({vol.Required(CONF_ONLINE_ID, default=default): str}),
+            description_placeholders={"name": entry.title},
+            errors=errors,
+        )
+
+
 class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
@@ -84,6 +147,11 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> PS5OptionsFlow:
         return PS5OptionsFlow()
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(cls, config_entry: ConfigEntry) -> dict[str, type[ConfigSubentryFlow]]:
+        return {SUBENTRY_PROFILE: PSNProfileFlow}
 
     def __init__(self) -> None:
         self._host = ""
@@ -190,8 +258,12 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_RP_KEY: reg.rp_key,
                     }
                     if self.source == "reauth":
-                        # data_updates statt data: die PSN-Cloud-Felder im Eintrag bleiben erhalten
-                        return self.async_update_reload_and_abort(self._get_reauth_entry(), data_updates=data)
+                        # data_updates statt data: die PSN-Cloud-Felder im Eintrag bleiben erhalten.
+                        # Reload by hand: the entry's update listener only follows the profiles (#3)
+                        entry = self._get_reauth_entry()
+                        result = self.async_update_and_abort(entry, data_updates=data)
+                        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                        return result
                     if use_cloud:
                         data.update(self._cloud)
                     title = self._status.host_name if self._status else reg.nickname
@@ -232,7 +304,10 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(format_mac(status.mac))
                 self._abort_if_unique_id_mismatch(reason="wrong_device")
-                return self.async_update_reload_and_abort(entry, data={**entry.data, CONF_HOST: user_input[CONF_HOST]})
+                # Reload by hand: the entry's update listener only follows the profiles (#3)
+                result = self.async_update_and_abort(entry, data={**entry.data, CONF_HOST: user_input[CONF_HOST]})
+                self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                return result
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema({vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}),

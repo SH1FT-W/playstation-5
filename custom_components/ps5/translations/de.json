@@ -51,6 +51,50 @@
       "wrong_device": "Unter dieser Adresse antwortet eine andere PS5."
     }
   },
+  "config_subentries": {
+    "profile": {
+      "entry_type": "PSN-Profil",
+      "initiate_flow": {
+        "user": "PSN-Profil hinzufügen",
+        "reconfigure": "Online-ID ändern"
+      },
+      "step": {
+        "user": {
+          "title": "PSN-Profil hinzufügen",
+          "description": "Zeigt Online-Status, Spiel, Trophäen und Spielzeit eines weiteren PSN-Profils, das {name} nutzt, etwa das Konto eines Kindes oder eines Freundes, der per Remote Play spielt. Gelesen wird mit der PSN-Anmeldung von {name}: Die beiden Konten müssen PSN-Freunde sein, und die Privatsphäre-Einstellungen des Profils müssen Freunden Online-Status und Trophäen zeigen.",
+          "data": {
+            "online_id": "Online-ID"
+          },
+          "data_description": {
+            "online_id": "Der PSN-Name des Profils, wie er an der Konsole steht."
+          }
+        },
+        "reconfigure": {
+          "title": "Online-ID ändern",
+          "description": "Gib die aktuelle Online-ID des Profils ein, etwa nach einer Umbenennung im PSN. Es muss dasselbe PSN-Konto bleiben.",
+          "data": {
+            "online_id": "Online-ID"
+          },
+          "data_description": {
+            "online_id": "Der PSN-Name des Profils, wie er an der Konsole steht."
+          }
+        }
+      },
+      "error": {
+        "invalid_online_id": "Eine Online-ID hat 3 bis 16 Buchstaben, Ziffern, Binde- oder Unterstriche.",
+        "profile_not_found": "Sony kennt kein PSN-Profil mit dieser Online-ID.",
+        "psn_expired": "Die PSN-Anmeldung dieser Konsole ist abgelaufen. Zuerst unter Reparaturen erneuern.",
+        "psn_unreachable": "Sony war nicht erreichbar. Später nochmal versuchen."
+      },
+      "abort": {
+        "cloud_off": "Weitere Profile brauchen die PSN-Cloud dieser Konsole. Schalte sie zuerst in den Optionen ein (und die Konsole muss eingerichtet und geladen sein).",
+        "own_account": "Das ist das eigene PSN-Konto der Konsole. Seine Werte stehen schon am Gerät der Konsole.",
+        "already_configured": "Dieses PSN-Profil ist an dieser Konsole schon hinzugefügt.",
+        "wrong_account": "Diese Online-ID gehört zu einem anderen PSN-Konto. Entferne das Profil und füge das neue hinzu.",
+        "reconfigure_successful": "Einstellungen gespeichert."
+      }
+    }
+  },
   "entity": {
     "switch": {
       "power": {
@@ -142,6 +186,9 @@
     "binary_sensor": {
       "ps_plus": {
         "name": "PlayStation Plus"
+      },
+      "on_console": {
+        "name": "An dieser PS5"
       }
     },
     "image": {

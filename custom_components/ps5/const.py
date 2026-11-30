@@ -18,6 +18,9 @@ CONF_PSN_NPSSO = "psn_npsso"
 CONF_DISABLE_CLOUD = "disable_cloud"
 # Setup: also use the NPSSO entered for the account ID for the PSN cloud
 CONF_PSN_CLOUD = "psn_cloud"
+# Additional PSN profiles (#3): config subentries of the console entry, read with the owner's token
+SUBENTRY_PROFILE = "profile"
+CONF_ONLINE_ID = "online_id"
 CONF_REGIST_KEY = "regist_key"
 CONF_RP_KEY = "rp_key"
 

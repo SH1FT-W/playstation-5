@@ -30,6 +30,7 @@ The PS5 does not tell the local network which game is running. If you want the g
 | Current game with cover | | ✓ |
 | Play time per game | | ✓ |
 | Trophies, online status, PS Plus, avatar | | ✓ |
+| More PSN profiles (family, friends via Remote Play) | | ✓ |
 
 **New in 26.11:** play time sensors for daily limits, and the PSN login can be switched on right in setup. Every change is in the [changelog](CHANGELOG.md).
 
@@ -85,6 +86,26 @@ IDs for a console named "PlayStation 5". Names are in English and German.
 
 </details>
 
+<a id="profiles"></a>
+## More PSN profiles
+
+Children with their own accounts or friends who play via Remote Play: add each profile under **Settings > Devices & services > PlayStation 5 > Add PSN profile** with its online ID. It needs the PSN login of the console (see above), and the profile is read with that login, so no second NPSSO.
+
+Each profile gets its own device next to the console with online status, last online, game (with `platform` and cover), trophy level and counts, latest trophy, avatar, and:
+
+| Entity | Shows |
+|:--|:--|
+| `binary_sensor.<profile>_on_this_ps5` | The profile is online on a PS5 (or plays a game there) while this console is on |
+| `sensor.<profile>_play_time_today`<br>`sensor.<profile>_play_time_this_week` | Minutes counted by that same rule, attributes `in_game` and `games` per game. Same reset and restart rules as the console's play time. |
+
+What Sony shows decides what you get:
+
+- **The console's account and the profile must be PSN friends,** and the profile's privacy settings must let friends see its online status and trophies (on the PS5: **Settings > Users and Accounts > Privacy**). For a child account, set it in the family settings.
+- What Sony hides stays **unavailable** in Home Assistant. The log says once which part is hidden, and again once it is visible. No repair, nothing else stops.
+- PSN does not say which PS5 a profile is on. A friend on their own PS5 counts as "on this PS5" while yours happens to be on too. With "appear offline" a profile only counts while it plays a game.
+- Each profile adds one request a minute (presence) and a few every 15 minutes (trophies, profile; the latest trophy only when the counts change).
+- Remove a profile with the three dots on its entry. Its device, entities and play time go with it.
+
 <a id="examples"></a>
 ## Examples
 
@@ -123,7 +144,7 @@ actions:
 
 - **Control stays at home.** Status, wake-up and rest mode go straight between Home Assistant and the console.
 - **Your PSN login stays in Home Assistant** and is only sent to Sony's own servers. Sony's token runs out after 10 days, so Home Assistant fetches a new one 3 days before. You are only asked again when Sony rejects the NPSSO (about every two months).
-- **Diagnostics leave out** pairing keys, tokens, account IDs, IP and MAC address.
+- **Diagnostics leave out** pairing keys, tokens, account IDs, online IDs, IP and MAC address.
 
 ## Good to know
 
@@ -139,6 +160,7 @@ actions:
 - **Switching off asks for a new PIN.** The device was removed on the PS5 under Remote Play. Pair again.
 - **Wake-up does nothing.** Check the three rest mode switches under [Get started](#get-started).
 - **Cloud entities unavailable.** Sony is not reachable or the login was rejected. Look at **Settings > Repairs**.
+- **A profile's values unavailable.** Sony hides them: check friendship and privacy settings under [More PSN profiles](#profiles). The log names the hidden part.
 - **Debug log:**
 
   ```yaml
@@ -167,7 +189,7 @@ When you open an [issue](https://github.com/SH1FT-W/playstation-5/issues), attac
 |:--|:--|:--|
 | DDP, UDP 9302 | Status and wake-up, like the PS App at home | every 5 seconds |
 | Remote Play, TCP 9295 | Pairing once, then a short session that only sends rest mode | when switching off |
-| PSN (optional) | Game, trophies, profile | every minute |
+| PSN (optional) | Game, trophies, profile; per added profile its presence | every minute |
 | Sony's update page | Latest system software | every 6 hours |
 
 The Remote Play handshake is re-implemented after [pyremoteplay](https://github.com/ktnrg45/pyremoteplay) by ktnrg45, and the key tables in `keys.py` are taken from it; pyremoteplay builds on [Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki). The PSN sign-in uses the same public PS App client parameters as [PSNAWP](https://github.com/isFakeAccount/psnawp). Thanks for the groundwork. Details in [`NOTICE`](NOTICE), protocol notes in [`CLAUDE.md`](CLAUDE.md) (German).

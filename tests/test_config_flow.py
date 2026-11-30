@@ -85,6 +85,7 @@ async def test_reauth(hass: HomeAssistant, setup: MockConfigEntry, console: Cons
     hass.config_entries.async_update_entry(
         setup, data={**setup.data, "psn_account_id": "1234567890123456789", "psn_refresh_token": "refresh-1"}
     )
+    first = setup.runtime_data
     result = await setup.start_reauth_flow(hass)
     assert result["step_id"] == "link"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], LINK)
@@ -94,9 +95,11 @@ async def test_reauth(hass: HomeAssistant, setup: MockConfigEntry, console: Cons
     assert setup.data["psn_refresh_token"] == "refresh-1"
     assert setup.data["psn_account_id"] == "1234567890123456789"
     await hass.async_block_till_done()
+    assert setup.runtime_data is not first  # reloaded with the new keys (by hand, the update listener skips it)
 
 
 async def test_reconfigure(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+    first = setup.runtime_data
     result = await setup.start_reconfigure_flow(hass)
     console.answer = None
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "192.0.2.77"})
@@ -108,6 +111,7 @@ async def test_reconfigure(hass: HomeAssistant, setup: MockConfigEntry, console:
     assert result["reason"] == "reconfigure_successful"
     assert setup.data["host"] == "192.0.2.77"
     await hass.async_block_till_done()
+    assert setup.runtime_data is not first and setup.runtime_data.host == "192.0.2.77"
 
 
 def test_translations_complete() -> None:

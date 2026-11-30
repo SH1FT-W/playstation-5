@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.storage import Store
 
-from .cloud import PSNCoordinator
-from .const import CONF_PSN_TOKEN, DOMAIN
+from .cloud import PSNCoordinator, profiles_of
+from .const import CONF_PSN_TOKEN, DOMAIN, SUBENTRY_PROFILE
 from .coordinator import PS5ConfigEntry, PS5Coordinator
-from .playtime import PlayTimeTracker, async_remove_store
+from .entity import ps5_device_info
+from .playtime import STORAGE_VERSION, PlayTimeTracker, async_remove_store, storage_key
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -20,30 +25,83 @@ PLATFORMS = [
 ]
 
 
+def _profiles_state(entry: PS5ConfigEntry) -> dict[str, tuple[str, dict[str, Any]]]:
+    """What a reload has to follow: the additional PSN profiles (subentries) with title and data."""
+    return {
+        sub.subentry_id: (sub.title, dict(sub.data))
+        for sub in entry.subentries.values()
+        if sub.subentry_type == SUBENTRY_PROFILE
+    }
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: PS5ConfigEntry) -> bool:
+    # One snapshot of the additional PSN profiles (#3) for everything below; a later change reloads
+    loaded = _profiles_state(entry)
+    profiles = profiles_of(entry)
     coordinator = PS5Coordinator(hass, entry)
+    coordinator.profile_ids = set(loaded)
     # Kein Fehler, wenn die PS5 aus ist: dann ist sie eben „aus“
     await coordinator.async_config_entry_first_refresh()
+    # The console's device up front: the profile devices (#3) on any platform point to it with via_device_id
+    coordinator.device_id = (
+        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **ps5_device_info(coordinator)).id
+    )
     if entry.data.get(CONF_PSN_TOKEN):
-        coordinator.psn = PSNCoordinator(hass, entry)
+        coordinator.psn = PSNCoordinator(hass, entry, profiles)
         # Erste Cloud-Abfrage im Hintergrund: das Setup wartet nicht auf Sony (bis 30 s). Cloud weg oder
         # Token abgelaufen: nur die Cloud-Entitäten sind dann nicht verfügbar, der lokale Teil läuft weiter.
         entry.async_create_background_task(hass, coordinator.psn.async_refresh(), f"{DOMAIN}_psn_first_refresh")
     # After the PSN coordinator, so the first poll can already see the cloud part
     coordinator.playtime = PlayTimeTracker(hass, coordinator)
     await coordinator.playtime.async_load()
+    # Play time of profiles removed while the entry was not loaded (disabled, setup failed): delete it now
+    for subentry_id in coordinator.playtime.known_profiles - coordinator.profile_ids:
+        await async_remove_store(hass, entry.entry_id, subentry_id)
+    coordinator.playtime.known_profiles = set(coordinator.profile_ids)
+    # Written before any profile store exists, so no profile store can be unknown here after a crash
+    await coordinator.playtime.async_save()
+    if coordinator.psn:
+        for profile in profiles:
+            tracker = PlayTimeTracker(hass, coordinator, profile)
+            await tracker.async_load()
+            coordinator.profile_playtime[profile.subentry_id] = tracker
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # Profiles added, changed or removed: reload. Not on every entry update, the PSN token is saved there hourly.
+    async def _async_update_listener(hass: HomeAssistant, entry: PS5ConfigEntry) -> None:
+        if _profiles_state(entry) != loaded:
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    if _profiles_state(entry) != loaded:
+        # Changed while this setup ran, before the listener was there
+        hass.config_entries.async_schedule_reload(entry.entry_id)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: PS5ConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
-    await entry.runtime_data.playtime.async_unload()
+    coordinator = entry.runtime_data
+    # A removed profile (that is why the entry reloads): its play time goes with it, also when the cloud is off
+    removed = coordinator.profile_ids - set(entry.subentries)
+    for subentry_id, tracker in coordinator.profile_playtime.items():
+        if subentry_id in removed:
+            await tracker.async_remove()
+        else:
+            await tracker.async_unload()
+    for subentry_id in removed - set(coordinator.profile_playtime):
+        await async_remove_store(hass, entry.entry_id, subentry_id)
+    # Removed IDs stay known: the next setup deletes their stores once more, after any write still running
+    await coordinator.playtime.async_unload()
     return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: PS5ConfigEntry) -> None:
-    """Delete the stored play time together with the entry."""
+    """Delete the stored play time together with the entry, also that of its profiles (current and known)."""
+    stored = await Store[dict[str, Any]](hass, STORAGE_VERSION, storage_key(entry.entry_id)).async_load() or {}
+    known = {str(sid) for sid in stored.get("profiles") or []}
+    for subentry_id in known | {profile.subentry_id for profile in profiles_of(entry)}:
+        await async_remove_store(hass, entry.entry_id, subentry_id)
     await async_remove_store(hass, entry.entry_id)

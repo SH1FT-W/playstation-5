@@ -19,9 +19,9 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from .cloud import PSNCoordinator, PSNData
+from .cloud import PART_PRESENCE, PART_PROFILE, PART_TROPHIES, PSNCoordinator, PSNData, PSNProfile, live_profiles
 from .coordinator import STATE_OFF, STATE_ON, STATE_REST, PS5ConfigEntry, PS5Coordinator
-from .entity import PS5Entity, PSNEntity
+from .entity import PS5Entity, PSNEntity, profile_device_info, profile_unique_id
 from .playtime import Period, PlayTimeTracker, games_minutes, minutes
 
 PARALLEL_UPDATES = 0
@@ -43,6 +43,20 @@ async def async_setup_entry(
         entities.append(PSNLatestTrophySensor(coordinator, coordinator.psn, "latest_trophy"))
         entities.append(PSNTokenExpirySensor(coordinator, coordinator.psn, "psn_token_expires"))
     async_add_entities(entities)
+    if coordinator.psn:
+        psn = coordinator.psn
+        for profile in live_profiles(entry, psn.profiles):
+            tracker = coordinator.profile_playtime[profile.subentry_id]
+            async_add_entities(
+                [
+                    PSNProfileGameSensor(coordinator, psn, "game", profile),
+                    *(PSNSensor(coordinator, psn, d, profile) for d in PSN_SENSORS),
+                    PSNLatestTrophySensor(coordinator, psn, "latest_trophy", profile),
+                    ProfilePlayTimeSensor(coordinator, tracker, "playtime_today", profile, week=False),
+                    ProfilePlayTimeSensor(coordinator, tracker, "playtime_week", profile, week=True),
+                ],
+                config_subentry_id=profile.subentry_id,
+            )
 
 
 class PS5StatusSensor(PS5Entity, SensorEntity):
@@ -100,6 +114,8 @@ ONLINE_STATES = ["offline", "availabletoplay", "availabletocommunicate", "busy"]
 @dataclass(frozen=True, kw_only=True)
 class PSNSensorDescription(SensorEntityDescription):
     value_fn: Callable[[PSNData], StateType | datetime]
+    # Part of Sony's data the value comes from (an additional profile may hide it)
+    part: str
 
 
 def _trophy(key: str) -> Callable[[PSNData], StateType | datetime]:
@@ -118,7 +134,11 @@ def _expires(coordinator: PSNCoordinator) -> datetime | None:
 
 PSN_SENSORS: tuple[PSNSensorDescription, ...] = (
     PSNSensorDescription(
-        key="online_status", device_class=SensorDeviceClass.ENUM, options=ONLINE_STATES, value_fn=_online
+        key="online_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=ONLINE_STATES,
+        value_fn=_online,
+        part=PART_PRESENCE,
     ),
     PSNSensorDescription(
         key="last_online",
@@ -128,22 +148,38 @@ PSN_SENSORS: tuple[PSNSensorDescription, ...] = (
             if d.presence.get("lastAvailableDate")
             else None
         ),
+        part=PART_PRESENCE,
     ),
     PSNSensorDescription(
-        key="trophy_level", state_class=SensorStateClass.MEASUREMENT, value_fn=lambda d: d.trophies.get("trophyLevel")
+        key="trophy_level",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda d: d.trophies.get("trophyLevel"),
+        part=PART_TROPHIES,
     ),
     PSNSensorDescription(
         key="trophy_progress",
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.trophies.get("progress"),
+        part=PART_TROPHIES,
     ),
-    PSNSensorDescription(key="trophies_platinum", state_class=SensorStateClass.TOTAL, value_fn=_trophy("platinum")),
-    PSNSensorDescription(key="trophies_gold", state_class=SensorStateClass.TOTAL, value_fn=_trophy("gold")),
-    PSNSensorDescription(key="trophies_silver", state_class=SensorStateClass.TOTAL, value_fn=_trophy("silver")),
-    PSNSensorDescription(key="trophies_bronze", state_class=SensorStateClass.TOTAL, value_fn=_trophy("bronze")),
     PSNSensorDescription(
-        key="online_id", entity_category=EntityCategory.DIAGNOSTIC, value_fn=lambda d: d.profile.get("onlineId")
+        key="trophies_platinum", state_class=SensorStateClass.TOTAL, value_fn=_trophy("platinum"), part=PART_TROPHIES
+    ),
+    PSNSensorDescription(
+        key="trophies_gold", state_class=SensorStateClass.TOTAL, value_fn=_trophy("gold"), part=PART_TROPHIES
+    ),
+    PSNSensorDescription(
+        key="trophies_silver", state_class=SensorStateClass.TOTAL, value_fn=_trophy("silver"), part=PART_TROPHIES
+    ),
+    PSNSensorDescription(
+        key="trophies_bronze", state_class=SensorStateClass.TOTAL, value_fn=_trophy("bronze"), part=PART_TROPHIES
+    ),
+    PSNSensorDescription(
+        key="online_id",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda d: d.profile.get("onlineId"),
+        part=PART_PROFILE,
     ),
 )
 
@@ -151,21 +187,51 @@ PSN_SENSORS: tuple[PSNSensorDescription, ...] = (
 class PSNSensor(PSNEntity, SensorEntity):
     entity_description: PSNSensorDescription
 
-    def __init__(self, coordinator: PS5Coordinator, psn: PSNCoordinator, description: PSNSensorDescription) -> None:
-        super().__init__(coordinator, psn, description.key)
+    def __init__(
+        self,
+        coordinator: PS5Coordinator,
+        psn: PSNCoordinator,
+        description: PSNSensorDescription,
+        profile: PSNProfile | None = None,
+    ) -> None:
+        super().__init__(coordinator, psn, description.key, profile)
         self.entity_description = description
+        self._part = description.part
 
     @property
     def native_value(self) -> StateType | datetime:
-        return self.entity_description.value_fn(self.coordinator.data)
+        return self.entity_description.value_fn(self.psn_data)
+
+
+class PSNProfileGameSensor(PSNEntity, SensorEntity):
+    """Game of an additional PSN profile (#3), wherever it plays: the platform is an attribute."""
+
+    _part = PART_PRESENCE
+
+    @property
+    def native_value(self) -> str | None:
+        return self.psn_data.game.get("titleName")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.psn_data
+        game = data.game
+        return {
+            "title_id": game.get("npTitleId"),
+            "format": game.get("format"),
+            "cover": data.cover_url,
+            "platform": data.platform,
+        }
 
 
 class PSNLatestTrophySensor(PSNEntity, SensorEntity):
     """Most recently earned trophy: its name as the state, details and icon as attributes (#2)."""
 
+    _part = PART_TROPHIES
+
     @property
     def _trophy(self) -> dict[str, Any]:
-        return self.coordinator.data.latest_trophy
+        return self.psn_data.latest_trophy
 
     @property
     def native_value(self) -> str | None:
@@ -241,3 +307,14 @@ class PlayTimeSensor(PS5Entity, SensorEntity):
         if not self._in_game and self.coordinator.psn:
             attrs["in_game"] = minutes(period.in_game)
         return attrs
+
+
+class ProfilePlayTimeSensor(PlayTimeSensor):
+    """Play time of an additional PSN profile (#3) on this console, on the profile's device."""
+
+    def __init__(
+        self, coordinator: PS5Coordinator, tracker: PlayTimeTracker, key: str, profile: PSNProfile, *, week: bool
+    ) -> None:
+        super().__init__(coordinator, tracker, key, week=week, in_game=False)
+        self._attr_unique_id = profile_unique_id(coordinator, profile, key)
+        self._attr_device_info = profile_device_info(coordinator, profile)

@@ -73,8 +73,8 @@ rules:
   docs-troubleshooting: done
   docs-use-cases: done
   dynamic-devices:
-    status: exempt
-    comment: Eine Einrichtung je PS5.
+    status: done
+    comment: Weitere PSN-Profile als Subentries; Hinzufügen lädt den Eintrag neu und legt das Profil-Gerät an.
   entity-category: done
   entity-device-class: done
   entity-disabled-by-default:
@@ -88,8 +88,8 @@ rules:
     status: exempt
     comment: Neu koppeln läuft über Reauth.
   stale-devices:
-    status: exempt
-    comment: Eine Einrichtung je PS5.
+    status: done
+    comment: Entfernen eines Profil-Subentries entfernt dessen Gerät (HA) und Spielzeit-Store.
 
   # Platinum
   async-dependency: done

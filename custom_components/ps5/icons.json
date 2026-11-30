@@ -71,6 +71,12 @@
         "state": {
           "off": "mdi:plus-circle-outline"
         }
+      },
+      "on_console": {
+        "default": "mdi:controller",
+        "state": {
+          "off": "mdi:controller-off"
+        }
       }
     },
     "image": {

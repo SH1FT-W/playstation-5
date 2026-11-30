@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+import re
 import time
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 import uuid
 
 import aiohttp
@@ -31,6 +32,10 @@ class PSNError(Exception):
 
 class PSNTokenError(PSNError):
     """NPSSO-Token falsch oder abgelaufen."""
+
+
+class PSNNotVisibleError(PSNError):
+    """Sony refuses to show this user's data (HTTP 403/404): not friends, privacy settings, or no such user."""
 
 
 def clean_npsso(value: str) -> str:
@@ -56,6 +61,10 @@ EARNED_URL = (
     "https://m.np.playstation.com/api/trophy/v1/users/{account_id}/npCommunicationIds/{np_id}/trophyGroups/all/trophies"
 )
 TITLE_TROPHIES_URL = "https://m.np.playstation.com/api/trophy/v1/npCommunicationIds/{np_id}/trophyGroups/all/trophies"
+# Online ID -> account ID for additional profiles (#3), the same legacy endpoint PSNAWP's User.from_online_id uses
+LOOKUP_URL = "https://us-prof.np.community.playstation.net/userProfile/v1/users/{online_id}/profile2"
+# PSN online IDs: 3 to 16 letters, digits, hyphens and underscores
+ONLINE_ID = re.compile(r"^[A-Za-z0-9_-]{3,16}$")
 
 
 async def async_token_from_npsso(session: aiohttp.ClientSession, npsso: str) -> dict[str, Any]:
@@ -218,6 +227,8 @@ class PSNClient:
                     if resp.status == 401:
                         self._access_token = None
                         raise PSNError("Zugriff abgelaufen")
+                    if resp.status in (403, 404):
+                        raise PSNNotVisibleError(f"HTTP {resp.status}")
                     if resp.status != 200:
                         raise PSNError(f"HTTP {resp.status}")
                     data: dict[str, Any] = await resp.json(content_type=None)
@@ -225,30 +236,35 @@ class PSNClient:
             raise PSNError(str(err)) from err
         return data
 
-    async def presence(self) -> dict[str, Any]:
+    def _account(self, account_id: str | None) -> str:
+        """The owner's account, or another user's (#3) read with the owner's token."""
+        return account_id or self.account_id
+
+    async def presence(self, account_id: str | None = None) -> dict[str, Any]:
         data = await self._get(
-            PRESENCE_URL.format(account_id=self.account_id),
+            PRESENCE_URL.format(account_id=self._account(account_id)),
             {"type": "primary", "platforms": "PS4,PS5,MOBILE_APP,PSPC", "withOwnGameTitleInfo": "true"},
         )
         return dict(data.get("basicPresence") or {})
 
-    async def trophies(self) -> dict[str, Any]:
-        return await self._get(TROPHY_URL.format(account_id=self.account_id))
+    async def trophies(self, account_id: str | None = None) -> dict[str, Any]:
+        return await self._get(TROPHY_URL.format(account_id=self._account(account_id)))
 
-    async def latest_trophy(self) -> dict[str, Any]:
+    async def latest_trophy(self, account_id: str | None = None) -> dict[str, Any]:
         """Most recently earned trophy, or {} if the account has none.
 
         Sony lists trophy titles newest update first, so the latest trophy sits in the first title. Three requests:
         the title list, the user's earned trophies in that title (time, rarity) and the title's texts (name, icon).
         """
-        titles = await self._get(TITLES_URL.format(account_id=self.account_id), {"limit": "1", "offset": "0"})
+        account = self._account(account_id)
+        titles = await self._get(TITLES_URL.format(account_id=account), {"limit": "1", "offset": "0"})
         title = next(iter(titles.get("trophyTitles") or []), None)
         if not title or not title.get("npCommunicationId"):
             return {}
         np_id = str(title["npCommunicationId"])
         # PS5 titles use "trophy2", PS4/PS3/Vita titles "trophy"
         params = {"npServiceName": str(title.get("npServiceName") or "trophy2")}
-        earned = await self._get(EARNED_URL.format(account_id=self.account_id, np_id=np_id), params)
+        earned = await self._get(EARNED_URL.format(account_id=account, np_id=np_id), params)
         mine = [t for t in earned.get("trophies") or [] if t.get("earned") and t.get("earnedDateTime")]
         if not mine:
             return {}
@@ -268,9 +284,20 @@ class PSNClient:
             "rarity": _rate(last.get("trophyEarnedRate")),
         }
 
-    async def profile(self) -> dict[str, Any]:
-        data = await self._get(PROFILE_URL.format(account_id=self.account_id))
+    async def profile(self, account_id: str | None = None) -> dict[str, Any]:
+        data = await self._get(PROFILE_URL.format(account_id=self._account(account_id)))
         return dict(data)
+
+    async def lookup(self, online_id: str) -> tuple[str, str]:
+        """Online ID -> (account ID, current online ID). PSNNotVisibleError if Sony knows no such user."""
+        data = await self._get(
+            LOOKUP_URL.format(online_id=quote(online_id, safe="")), {"fields": "accountId,onlineId,currentOnlineId"}
+        )
+        profile = data.get("profile") or {}
+        account_id = str(profile.get("accountId", ""))
+        if not account_id.isdigit():
+            raise PSNError("no account ID in the answer")
+        return account_id, str(profile.get("currentOnlineId") or profile.get("onlineId") or online_id)
 
 
 def text_language(language: str) -> str:
