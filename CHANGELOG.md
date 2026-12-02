@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.1 – 02.12.2026
+
 - **New:** More PSN profiles per console, for families sharing a console and friends who play via Remote Play.
   "Add PSN profile" on the console's entry takes an online ID; the profile is read with the console's PSN login, so
   no second NPSSO is needed. Each profile gets its own device (connected via the console) with online status, last
