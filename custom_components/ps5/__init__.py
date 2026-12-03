@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .cloud import PSNCoordinator, profiles_of
 from .const import CONF_PSN_TOKEN, DOMAIN, SUBENTRY_PROFILE
 from .coordinator import PS5ConfigEntry, PS5Coordinator
-from .entity import ps5_device_info
+from .entity import async_register_ps5_device
 from .playtime import STORAGE_VERSION, PlayTimeTracker, async_remove_store, storage_key
 
 PLATFORMS = [
@@ -43,9 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PS5ConfigEntry) -> bool:
     # Kein Fehler, wenn die PS5 aus ist: dann ist sie eben „aus“
     await coordinator.async_config_entry_first_refresh()
     # The console's device up front: the profile devices (#3) on any platform point to it with via_device_id
-    coordinator.device_id = (
-        dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **ps5_device_info(coordinator)).id
-    )
+    coordinator.device_id = async_register_ps5_device(hass, coordinator)
     if entry.data.get(CONF_PSN_TOKEN):
         coordinator.psn = PSNCoordinator(hass, entry, profiles)
         # Erste Cloud-Abfrage im Hintergrund: das Setup wartet nicht auf Sony (bis 30 s). Cloud weg oder
@@ -68,9 +65,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: PS5ConfigEntry) -> bool:
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    # Profiles added, changed or removed: reload. Not on every entry update, the PSN token is saved there hourly.
+    # New address or profiles added, changed or removed: reload. Not on every entry update, the PSN token is saved
+    # there hourly. The config flow leaves the reload for a new address to this listener: Home Assistant reports a
+    # flow that reloads an entry with an update listener itself (from 2026.12).
+    host = entry.data[CONF_HOST]
+
     async def _async_update_listener(hass: HomeAssistant, entry: PS5ConfigEntry) -> None:
-        if _profiles_state(entry) != loaded:
+        if _profiles_state(entry) != loaded or entry.data[CONF_HOST] != host:
             hass.config_entries.async_schedule_reload(entry.entry_id)
 
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

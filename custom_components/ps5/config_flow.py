@@ -173,7 +173,7 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
         if status is None:
             return "cannot_connect"
         await self.async_set_unique_id(format_mac(status.mac))
-        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host}, reload_on_update=False)
         self._host, self._status = host, status
         self.context["title_placeholders"] = {"name": status.host_name}
         return None
@@ -207,7 +207,7 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
         await self.async_set_unique_id(format_mac(discovery_info.macaddress))
-        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip})
+        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip}, reload_on_update=False)
         if await self._use_host(discovery_info.ip) is not None:
             return self.async_abort(reason="cannot_connect")
         return await self.async_step_link()
@@ -304,10 +304,8 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(format_mac(status.mac))
                 self._abort_if_unique_id_mismatch(reason="wrong_device")
-                # Reload by hand: the entry's update listener only follows the profiles (#3)
-                result = self.async_update_and_abort(entry, data={**entry.data, CONF_HOST: user_input[CONF_HOST]})
-                self.hass.config_entries.async_schedule_reload(entry.entry_id)
-                return result
+                # The entry's update listener reloads for the new address
+                return self.async_update_and_abort(entry, data={**entry.data, CONF_HOST: user_input[CONF_HOST]})
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema({vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}),

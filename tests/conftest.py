@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+import logging
 from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
@@ -91,3 +92,27 @@ async def setup(hass: HomeAssistant, console: Console) -> MockConfigEntry:
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+class _Records(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
+
+
+@pytest.fixture
+def frame_reports() -> Iterator[list[str]]:
+    """Home Assistant's deprecation reports about this integration (helpers.frame logs them for custom ones).
+
+    A logging handler of its own, because the tests run with -p no:logging (no caplog).
+    """
+    handler = _Records()
+    logger = logging.getLogger("homeassistant.helpers.frame")
+    logger.addHandler(handler)
+    try:
+        yield handler.messages
+    finally:
+        logger.removeHandler(handler)

@@ -73,6 +73,21 @@ async def test_dhcp(hass: HomeAssistant, console: Console) -> None:
     assert entry.data["host"] == HOST
 
 
+async def test_dhcp_new_address_reloads(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console, frame_reports: list[str]
+) -> None:
+    """A new address from DHCP reloads the loaded entry through its update listener (HA 2026.12 reports a flow
+    that reloads an entry with an update listener itself)."""
+    first = setup.runtime_data
+    info = DhcpServiceInfo(ip="192.0.2.88", hostname="ps5-123", macaddress="aabbccddeeff")
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_DHCP}, data=info)
+    assert result["reason"] == "already_configured"
+    await hass.async_block_till_done()
+    assert setup.data["host"] == "192.0.2.88"
+    assert setup.runtime_data is not first and setup.runtime_data.host == "192.0.2.88"
+    assert not [m for m in frame_reports if "update listener" in m]
+
+
 async def test_dhcp_no_answer(hass: HomeAssistant, console: Console) -> None:
     console.answer = None
     info = DhcpServiceInfo(ip=HOST, hostname="ps5-123", macaddress="aabbccddeeff")
@@ -98,7 +113,9 @@ async def test_reauth(hass: HomeAssistant, setup: MockConfigEntry, console: Cons
     assert setup.runtime_data is not first  # reloaded with the new keys (by hand, the update listener skips it)
 
 
-async def test_reconfigure(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+async def test_reconfigure(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console, frame_reports: list[str]
+) -> None:
     first = setup.runtime_data
     result = await setup.start_reconfigure_flow(hass)
     console.answer = None
@@ -112,6 +129,7 @@ async def test_reconfigure(hass: HomeAssistant, setup: MockConfigEntry, console:
     assert setup.data["host"] == "192.0.2.77"
     await hass.async_block_till_done()
     assert setup.runtime_data is not first and setup.runtime_data.host == "192.0.2.77"
+    assert not [m for m in frame_reports if "update listener" in m]
 
 
 def test_translations_complete() -> None:
