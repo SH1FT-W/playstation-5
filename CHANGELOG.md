@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.2 – 03.12.2026
+
 - **Fix:** A new address for the console (found via DHCP, entered during setup or in "Reconfigure") now reloads the
   entry through its update listener instead of from the config flow. Home Assistant reports a flow that reloads an
   entry with an update listener itself ("has an update listener and should use it for scheduling a reload").
