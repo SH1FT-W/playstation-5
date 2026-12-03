@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Fix:** A new address for the console (found via DHCP, entered during setup or in "Reconfigure") now reloads the
+  entry through its update listener instead of from the config flow. Home Assistant reports a flow that reloads an
+  entry with an update listener itself ("has an update listener and should use it for scheduling a reload").
+- Home Assistant 2026.12: device infos are built in one go instead of setting or unpacking them like a dict, which
+  Home Assistant now reports as deprecated (it stops working in 2027.12).
+- Tests: a new address from DHCP on a loaded entry and a new address via "Reconfigure" reload the entry without a
+  report; no deprecation reports while setting up a console with a profile; the tests also run against Home
+  Assistant 2026.12.
+
 ## 26.12.1 – 02.12.2026
 
 - **New:** More PSN profiles per console, for families sharing a console and friends who play via Remote Play.

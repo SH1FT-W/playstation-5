@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -15,21 +16,49 @@ from .coordinator import PS5Coordinator
 _MAC = re.compile(r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
 
 
-def ps5_device_info(coordinator: PS5Coordinator) -> DeviceInfo:
+_MANUFACTURER = "Sony Interactive Entertainment"
+
+
+def _ps5_device(coordinator: PS5Coordinator) -> tuple[set[tuple[str, str]], set[tuple[str, str]], str, str | None]:
+    """Identifiers, connections, name and firmware of the console's device."""
     entry = coordinator.config_entry
     mac = entry.unique_id or entry.entry_id
     status = coordinator.last_status
-    info = DeviceInfo(
-        identifiers={(DOMAIN, mac)},
-        manufacturer="Sony Interactive Entertainment",
+    # Only a real MAC as network connection (the entry_id would end up there otherwise)
+    connections = {(dr.CONNECTION_NETWORK_MAC, mac)} if _MAC.match(mac) else set()
+    return {(DOMAIN, mac)}, connections, entry.title, status.firmware if status else None
+
+
+# Device infos are built in one call with keyword arguments only: Home Assistant 2026.12 turned DeviceInfo from a
+# TypedDict into a dataclass and reports setting or unpacking it like a dict.
+def ps5_device_info(coordinator: PS5Coordinator) -> DeviceInfo:
+    identifiers, connections, name, firmware = _ps5_device(coordinator)
+    return DeviceInfo(
+        identifiers=identifiers,
+        connections=connections,
+        manufacturer=_MANUFACTURER,
         model="PlayStation 5",
-        name=entry.title,
-        sw_version=status.firmware if status else None,
+        name=name,
+        sw_version=firmware,
     )
-    if _MAC.match(mac):
-        # Nur eine echte MAC als Netzwerkverbindung melden (sonst stünde die entry_id dort)
-        info["connections"] = {(dr.CONNECTION_NETWORK_MAC, mac)}
-    return info
+
+
+def async_register_ps5_device(hass: HomeAssistant, coordinator: PS5Coordinator) -> str:
+    """Create the console's device up front and return its registry ID."""
+    identifiers, connections, name, firmware = _ps5_device(coordinator)
+    return (
+        dr.async_get(hass)
+        .async_get_or_create(
+            config_entry_id=coordinator.config_entry.entry_id,
+            identifiers=identifiers,
+            connections=connections,
+            manufacturer=_MANUFACTURER,
+            model="PlayStation 5",
+            name=name,
+            sw_version=firmware,
+        )
+        .id
+    )
 
 
 class PS5Entity(CoordinatorEntity[PS5Coordinator]):
@@ -48,15 +77,16 @@ def profile_device_info(coordinator: PS5Coordinator, profile: PSNProfile) -> Dev
     """An additional PSN profile (#3): a device of its own, connected via the console."""
     entry = coordinator.config_entry
     mac = entry.unique_id or entry.entry_id
-    info = DeviceInfo(
-        identifiers={(DOMAIN, f"{mac}_psn_{profile.account_id}")},
-        manufacturer="Sony Interactive Entertainment",
-        model="PSN profile",
-        name=profile.title,
-    )
+    identifiers = {(DOMAIN, f"{mac}_psn_{profile.account_id}")}
     if coordinator.device_id:
-        info["via_device_id"] = coordinator.device_id
-    return info
+        return DeviceInfo(
+            identifiers=identifiers,
+            manufacturer=_MANUFACTURER,
+            model="PSN profile",
+            name=profile.title,
+            via_device_id=coordinator.device_id,
+        )
+    return DeviceInfo(identifiers=identifiers, manufacturer=_MANUFACTURER, model="PSN profile", name=profile.title)
 
 
 def profile_unique_id(coordinator: PS5Coordinator, profile: PSNProfile, key: str) -> str:

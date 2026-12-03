@@ -123,7 +123,9 @@ async def _start(hass: HomeAssistant, entry: MockConfigEntry, source: str = SOUR
 # --- Subentry flow ---
 
 
-async def test_add_profile(hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker) -> None:
+async def test_add_profile(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker, frame_reports: list[str]
+) -> None:
     """Online ID → account ID with the owner's token; the entry reloads and the profile gets its device."""
     mock_all(aioclient_mock)
     entry = await _setup(hass, profile=False)
@@ -143,7 +145,10 @@ async def test_add_profile(hass: HomeAssistant, console: Console, aioclient_mock
     assert hass.states.get(E_ONLINE).state == "availabletoplay"
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, f"{MAC}_psn_{FRIEND}"), entry.entry_id)
     assert device is not None and device.name == ONLINE_ID
-    assert sub.subentry_id in device.config_entries_subentries[entry.entry_id]
+    assert device.config_subentry_id == sub.subentry_id
+    assert device.via_device_id == entry.runtime_data.device_id
+    # No deprecation reports (HA 2026.12: device infos are dataclasses, no dict access)
+    assert not [m for m in frame_reports if "'ps5'" in m]
 
     # The same profile a second time
     result = await _start(hass, entry)
