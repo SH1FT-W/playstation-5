@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.3 – 10.12.2026
+
 - **New:** Wake entity for a console that is fully off. Wake-up over the network only works from rest mode. Under
   **Configure** you can now choose a button or a script that can start the console when it is fully off, for example
   the button of a Bluetooth wake integration. Switching the console on (power switch or media player) presses it
