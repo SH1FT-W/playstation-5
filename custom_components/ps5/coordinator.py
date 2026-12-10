@@ -9,12 +9,20 @@ import time
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST
+from homeassistant.const import ATTR_ENTITY_ID, CONF_HOST, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import CONF_REGIST_KEY, CONF_RP_KEY, DOMAIN, TRANSITION_SECONDS, UPDATE_INTERVAL
+from .const import (
+    CONF_REGIST_KEY,
+    CONF_RP_KEY,
+    CONF_WAKE_ENTITY,
+    DOMAIN,
+    TRANSITION_SECONDS,
+    UPDATE_INTERVAL,
+    WAKE_ENTITY_TRANSITION_SECONDS,
+)
 from .protocol import PS5AuthError, PS5Error, PS5Status, async_get_status, async_standby, async_wakeup
 
 if TYPE_CHECKING:
@@ -27,6 +35,9 @@ type PS5ConfigEntry = ConfigEntry[PS5Coordinator]
 
 # Ruhemodus nach einem Fehlschlag erneut versuchen (Sekunden zwischen den Versuchen)
 RETRY_DELAYS = (20, 40, 60, 90)
+
+# Wake entity (#4): the action that presses or starts it, by domain
+WAKE_SERVICES = {"button": "press", "input_button": "press", "script": "turn_on"}
 
 STATE_ON = "on"
 STATE_REST = "rest"
@@ -99,8 +110,8 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
         """Läuft gerade eine Ruhemodus-Wiederholungskette im Hintergrund?"""
         return self._retry_task is not None and not self._retry_task.done()
 
-    def _expect(self, state: str) -> None:
-        self._expected = (state, time.monotonic() + TRANSITION_SECONDS)
+    def _expect(self, state: str, seconds: float | None = None) -> None:
+        self._expected = (state, time.monotonic() + (TRANSITION_SECONDS if seconds is None else seconds))
         current = self.data.status if self.data else self.last_status
         self.async_set_updated_data(PS5Data(state=state, status=current, transition=True))
 
@@ -111,6 +122,14 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
             self._retry_task = None
         if self.data and self.data.is_on:
             return
+        # Fully off (#4): the console does not answer and the network wake-up cannot reach it. With a wake entity
+        # set in the options, that entity wakes it instead (for example over Bluetooth). Asked afresh, the last
+        # poll may be 5 s old.
+        wake_entity = self.config_entry.options.get(CONF_WAKE_ENTITY)
+        if wake_entity and await async_get_status(self.host) is None:
+            await self._async_press_wake_entity(str(wake_entity))
+            self._expect(STATE_ON, WAKE_ENTITY_TRANSITION_SECONDS)
+            return
         try:
             await async_wakeup(self.host, self.config_entry.data[CONF_REGIST_KEY])
         except OSError as err:
@@ -120,6 +139,17 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
                 translation_placeholders={"error": str(err)},
             ) from err
         self._expect(STATE_ON)
+
+    async def _async_press_wake_entity(self, entity_id: str) -> None:
+        domain = entity_id.partition(".")[0]
+        state = self.hass.states.get(entity_id)
+        if domain not in WAKE_SERVICES or state is None or state.state == STATE_UNAVAILABLE:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="wake_entity_unavailable",
+                translation_placeholders={"entity": entity_id},
+            )
+        await self.hass.services.async_call(domain, WAKE_SERVICES[domain], {ATTR_ENTITY_ID: entity_id}, blocking=True)
 
     async def async_turn_off(self) -> None:
         if self.data and not self.data.is_on:

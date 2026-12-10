@@ -586,3 +586,33 @@ async def test_latest_trophy_ps4_title(hass: HomeAssistant, aioclient_mock: Aioh
     last_call = str(aioclient_mock.mock_calls[-1][1])
     assert "npServiceName=trophy" in last_call and "trophy2" not in last_call
     assert psn._rate("n/a") is None
+
+
+async def test_options_wake_entity(hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker) -> None:
+    """#4: the wake entity is stored, survives the PSN cloud being switched on or off, and can be emptied."""
+    mock_psn(aioclient_mock)
+    entry = await _setup(hass, ENTRY_DATA)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert "wake_entity" in {str(key) for key in result["data_schema"].schema}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"wake_entity": "button.wake_ps5"})
+    assert result["type"] == "create_entry"
+    assert entry.options == {"wake_entity": "button.wake_ps5"}
+
+    # A rejected token shows the form again, with the entity just chosen
+    aioclient_mock.get(psn.AUTHORIZE_URL, status=302, headers={"Location": "x://r?error=x"})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"npsso": "alt", "wake_entity": "script.wake_ps5"}
+    )
+    assert result["errors"] == {"npsso": "invalid_npsso"}
+    suggested = {str(key): key.description for key in result["data_schema"].schema}["wake_entity"]
+    assert suggested == {"suggested_value": "script.wake_ps5"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"wake_entity": "script.wake_ps5"})
+    assert entry.options == {"wake_entity": "script.wake_ps5"}
+
+    # Opened again it suggests the stored entity; an emptied field removes it
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    suggested = {str(key): key.description for key in result["data_schema"].schema}["wake_entity"]
+    assert suggested == {"suggested_value": "script.wake_ps5"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert entry.options == {}

@@ -34,6 +34,7 @@ from .const import (
     CONF_PSN_TOKEN,
     CONF_REGIST_KEY,
     CONF_RP_KEY,
+    CONF_WAKE_ENTITY,
     DOMAIN,
     SUBENTRY_PROFILE,
 )
@@ -50,6 +51,8 @@ from .psn import ONLINE_ID, PSNError, PSNNotVisibleError, PSNTokenError
 
 _PIN = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.NUMBER))
 _SECRET = selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))
+# Wake entity (#4): something that can be pressed or started
+_WAKE_ENTITY = selector.EntitySelector(selector.EntitySelectorConfig(domain=["button", "input_button", "script"]))
 
 
 def _valid_pin(pin: str) -> bool:
@@ -57,19 +60,23 @@ def _valid_pin(pin: str) -> bool:
 
 
 class PS5OptionsFlow(OptionsFlow):
-    """PSN-Cloud (Spiel, Trophäen …) einschalten, Token erneuern oder ausschalten."""
+    """PSN-Cloud (Spiel, Trophäen …) einschalten, Token erneuern oder ausschalten; wake entity for "fully off"."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self.config_entry
         active = bool(entry.data.get(CONF_PSN_TOKEN))
         errors: dict[str, str] = {}
+        wake_entity = entry.options.get(CONF_WAKE_ENTITY)
         if user_input is not None:
+            # The wake entity (#4) is the only stored option: an emptied field removes it
+            wake_entity = user_input.get(CONF_WAKE_ENTITY)
+            options = {CONF_WAKE_ENTITY: wake_entity} if wake_entity else {}
             npsso = str(user_input.get(CONF_NPSSO) or "").strip()
             if user_input.get(CONF_DISABLE_CLOUD):
                 deactivate(self.hass, entry)
-                return self.async_create_entry(data={})
+                return self.async_create_entry(data=options)
             if not npsso:
-                return self.async_create_entry(data={})  # nichts geändert
+                return self.async_create_entry(data=options)  # PSN-Cloud unverändert
             try:
                 await async_activate(self.hass, entry, npsso)
             except PSNTokenError:
@@ -77,10 +84,11 @@ class PS5OptionsFlow(OptionsFlow):
             except PSNError:
                 errors["base"] = "psn_unreachable"
             else:
-                return self.async_create_entry(data={})
+                return self.async_create_entry(data=options)
         fields: dict[vol.Marker, Any] = {vol.Optional(CONF_NPSSO): _SECRET}
         if active:
             fields[vol.Optional(CONF_DISABLE_CLOUD, default=False)] = bool
+        fields[vol.Optional(CONF_WAKE_ENTITY, description={"suggested_value": wake_entity})] = _WAKE_ENTITY
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(fields),

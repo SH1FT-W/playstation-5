@@ -21,6 +21,8 @@ CONF_PSN_CLOUD = "psn_cloud"
 # Additional PSN profiles (#3): config subentries of the console entry, read with the owner's token
 SUBENTRY_PROFILE = "profile"
 CONF_ONLINE_ID = "online_id"
+# Option (#4): a button or script that wakes the console when it is fully off (no answer to the status query)
+CONF_WAKE_ENTITY = "wake_entity"
 CONF_REGIST_KEY = "regist_key"
 CONF_RP_KEY = "rp_key"
 
@@ -28,3 +30,5 @@ CONF_RP_KEY = "rp_key"
 UPDATE_INTERVAL = timedelta(seconds=5)
 # So lange zeigen wir nach Aufwecken/Ruhemodus den erwarteten Zustand, bis die PS5 ihn meldet
 TRANSITION_SECONDS = 45
+# Waking through the wake entity (#4) starts a console that is fully off: it takes longer to answer
+WAKE_ENTITY_TRANSITION_SECONDS = 120

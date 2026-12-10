@@ -223,16 +223,23 @@
     },
     "firmware_no_version": {
       "message": "No version number found on Sony's system software page."
+    },
+    "wake_entity_unavailable": {
+      "message": "The wake entity {entity} is not available, so the console cannot be woken while it is fully off."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "PlayStation Network (optional)",
-        "description": "Control stays local. With the PSN cloud HA also shows the running game with cover, online status, trophies, avatar and PS Plus.\n\nTo switch it on or renew it: sign in at playstation.com, open {sso_url} and paste the value after \"npsso\" (or the whole line). The token stays in Home Assistant so the login renews itself; a repair only asks again when Sony rejects it.",
+        "title": "PSN cloud and wake-up",
+        "description": "Control stays local. With the PSN cloud HA also shows the running game with cover, online status, trophies, avatar and PS Plus.\n\nTo switch it on or renew it: sign in at playstation.com, open {sso_url} and paste the value after \"npsso\" (or the whole line). The token stays in Home Assistant so the login renews itself; a repair only asks again when Sony rejects it.\n\nWake entity: wake-up over the network only works from rest mode. If something else can wake your console when it is fully off, for example a button of a Bluetooth wake integration or a script, choose it here. Switching the console on then uses it whenever the console does not answer; from rest mode nothing changes.",
         "data": {
           "npsso": "NPSSO token",
-          "disable_cloud": "Switch off PSN cloud"
+          "disable_cloud": "Switch off PSN cloud",
+          "wake_entity": "Wake entity for a console that is fully off"
+        },
+        "data_description": {
+          "wake_entity": "A button or script. Leave it empty to wake from rest mode only."
         }
       }
     },

@@ -273,3 +273,119 @@ async def test_turn_on_cancels_retry_chain(
     assert console.calls == ["standby", "wakeup"]
     assert not setup.runtime_data.retrying
     assert hass.states.get(SW).state == STATE_ON
+
+
+WAKE = "input_button.wake_ps5"
+
+
+async def _wake_entity(hass: HomeAssistant, entry: MockConfigEntry) -> list[str]:
+    """Set an input_button as wake entity (#4) and return the list its presses are written to."""
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "input_button", {"input_button": {"wake_ps5": {}}})
+    hass.config_entries.async_update_entry(entry, options={"wake_entity": WAKE})
+    await hass.async_block_till_done()
+    presses: list[str] = []
+    hass.bus.async_listen(
+        "state_changed",
+        lambda event: presses.append(event.data["entity_id"]) if event.data["entity_id"] == WAKE else None,
+    )
+    return presses
+
+
+async def test_wake_entity_when_fully_off(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+    """#4: a console that does not answer is woken through the wake entity, not over the network."""
+    presses = await _wake_entity(hass, setup)
+    console.answer = None
+    await _refresh(hass, setup)
+    assert hass.states.get(STATUS).state == "off"
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SW}, blocking=True)
+    await hass.async_block_till_done()
+    assert presses == [WAKE]
+    assert console.calls == []
+    assert hass.states.get(SW).state == STATE_ON
+    assert hass.states.get(STATUS).attributes["changing"] is True
+    console.answer = status(True)
+    await _refresh(hass, setup)
+    assert hass.states.get(STATUS).attributes["changing"] is False
+
+
+async def test_wake_entity_transition_lasts_longer(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4: starting from fully off takes longer than waking from rest mode, the transition waits for it."""
+    import time
+
+    await _wake_entity(hass, setup)
+    console.answer = None
+    await hass.services.async_call("media_player", "turn_on", {ATTR_ENTITY_ID: MP}, blocking=True)
+    now = time.monotonic()
+    monkeypatch.setattr(time, "monotonic", lambda: now + 100)
+    await _refresh(hass, setup)
+    assert hass.states.get(SW).state == STATE_ON
+    monkeypatch.setattr(time, "monotonic", lambda: now + 130)
+    await _refresh(hass, setup)
+    assert hass.states.get(SW).state == STATE_OFF
+
+
+async def test_wake_entity_not_used_from_rest_mode(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console
+) -> None:
+    """#4: in rest mode the console answers, the network wake-up stays."""
+    presses = await _wake_entity(hass, setup)
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SW}, blocking=True)
+    await hass.async_block_till_done()
+    assert console.calls == ["wakeup"]
+    assert presses == []
+
+
+async def test_fully_off_without_wake_entity(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+    """Without the option nothing changes: the network wake-up is sent as before."""
+    console.answer = None
+    await _refresh(hass, setup)
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SW}, blocking=True)
+    assert console.calls == ["wakeup"]
+
+
+async def test_wake_entity_script(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+    """#4: a script as wake entity is started."""
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(
+        hass, "script", {"script": {"wake_ps5": {"sequence": [{"event": "ps5_wake_test"}]}}}
+    )
+    events: list[str] = []
+    hass.bus.async_listen("ps5_wake_test", lambda event: events.append(event.event_type))
+    hass.config_entries.async_update_entry(setup, options={"wake_entity": "script.wake_ps5"})
+    console.answer = None
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SW}, blocking=True)
+    await hass.async_block_till_done()
+    assert events == ["ps5_wake_test"]
+    assert console.calls == []
+
+
+@pytest.mark.parametrize("entity_id", ["button.gone", "light.wrong_kind"])
+async def test_wake_entity_unavailable(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console, entity_id: str
+) -> None:
+    """#4: a wake entity that is gone (or cannot be pressed) is an error that names it, nothing is sent."""
+    hass.states.async_set("light.wrong_kind", "off")
+    hass.config_entries.async_update_entry(setup, options={"wake_entity": entity_id})
+    console.answer = None
+    await _refresh(hass, setup)
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SW}, blocking=True)
+    assert err.value.translation_key == "wake_entity_unavailable"
+    assert err.value.translation_placeholders == {"entity": entity_id}
+    assert console.calls == []
+    assert hass.states.get(SW).state == STATE_OFF
+
+
+async def test_wake_entity_option_does_not_reload(hass: HomeAssistant, setup: MockConfigEntry) -> None:
+    """#4: the option is read when switching on, saving it keeps the loaded entry."""
+    coordinator = setup.runtime_data
+    hass.config_entries.async_update_entry(setup, options={"wake_entity": WAKE})
+    await hass.async_block_till_done()
+    assert setup.runtime_data is coordinator
+    assert (await async_get_config_entry_diagnostics(hass, setup))["wake_entity"] is True
+    assert WAKE not in str(await async_get_config_entry_diagnostics(hass, setup))

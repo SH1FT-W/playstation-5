@@ -223,16 +223,23 @@
     },
     "firmware_no_version": {
       "message": "Auf Sonys Systemsoftware-Seite wurde keine Versionsnummer gefunden."
+    },
+    "wake_entity_unavailable": {
+      "message": "Die Weck-Entität {entity} ist nicht verfügbar, die ganz ausgeschaltete Konsole lässt sich so nicht wecken."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "PlayStation Network (optional)",
-        "description": "Die Steuerung bleibt lokal. Mit der PSN-Cloud zeigt HA zusätzlich das laufende Spiel mit Cover, Online-Status, Trophäen, Avatar und PS Plus.\n\nZum Einschalten oder Erneuern: bei playstation.com anmelden, {sso_url} öffnen und den Wert hinter „npsso“ (oder die ganze Zeile) einfügen. Das Token bleibt in Home Assistant, damit sich die Anmeldung selbst erneuert; eine Reparatur fragt erst wieder, wenn Sony es ablehnt.",
+        "title": "PSN-Cloud und Aufwecken",
+        "description": "Die Steuerung bleibt lokal. Mit der PSN-Cloud zeigt HA zusätzlich das laufende Spiel mit Cover, Online-Status, Trophäen, Avatar und PS Plus.\n\nZum Einschalten oder Erneuern: bei playstation.com anmelden, {sso_url} öffnen und den Wert hinter „npsso“ (oder die ganze Zeile) einfügen. Das Token bleibt in Home Assistant, damit sich die Anmeldung selbst erneuert; eine Reparatur fragt erst wieder, wenn Sony es ablehnt.\n\nWeck-Entität: Aufwecken über das Netzwerk geht nur aus dem Ruhemodus. Kann etwas anderes die Konsole auch wecken, wenn sie ganz aus ist, zum Beispiel die Taste einer Bluetooth-Weck-Integration oder ein Skript, dann hier auswählen. Einschalten nutzt sie dann immer, wenn die Konsole nicht antwortet; aus dem Ruhemodus ändert sich nichts.",
         "data": {
           "npsso": "NPSSO-Token",
-          "disable_cloud": "PSN-Cloud ausschalten"
+          "disable_cloud": "PSN-Cloud ausschalten",
+          "wake_entity": "Weck-Entität für eine ganz ausgeschaltete Konsole"
+        },
+        "data_description": {
+          "wake_entity": "Eine Taste oder ein Skript. Leer lassen, um nur aus dem Ruhemodus zu wecken."
         }
       }
     },

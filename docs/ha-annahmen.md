@@ -38,6 +38,7 @@ Worauf sich dieses Repo bei Home Assistant verlässt. Bei jeder Änderung am Cod
 | `async_remove_entry` läuft beim Löschen des Eintrags (Spielzeit-Store mit löschen) | `__init__.py` | `test_restart_on_a_later_day` |
 | `ImageEntity.__init__(self, hass)` muss von Hand aufgerufen werden (Mehrfachvererbung) | `image.py` | `test_cloud_values` |
 | `async_create_clientsession(hass, cookie_jar=DummyCookieJar())` gibt eine eigene Session ohne Cookies (HAs gemeinsame Session behält Cookies, und aiohttp lässt gespeicherte Cookies den gesendeten `Cookie`-Kopf überschreiben); im Setup erzeugt löst HA sie beim Entladen, sonst `detach()` | `cloud.py` `psn_session`, `async_exchange_npsso` | `tests/test_cloud.py::test_npsso_exchange_keeps_no_sony_cookies` |
+| Weck-Entität (#4): `button.press`, `input_button.press` und `script.turn_on` nehmen `entity_id` und drücken/starten genau diese Entität; `script.turn_on` wartet nicht auf das Ende des Skripts. `OptionsFlow.async_create_entry(data=…)` ersetzt die Optionen ganz (darum gibt der Flow die Weck-Entität bei jedem Speichern mit); eine geleerte Entitätsauswahl fehlt in `user_input` | `coordinator.py` `_async_press_wake_entity`, `config_flow.py` `PS5OptionsFlow` | `tests/test_init.py::test_wake_entity_when_fully_off`, `test_wake_entity_script`, `tests/test_cloud.py::test_options_wake_entity` |
 
 ## Fremde Integrationen
 

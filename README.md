@@ -106,6 +106,16 @@ What Sony shows decides what you get:
 - Each profile adds one request a minute (presence) and a few every 15 minutes (trophies, profile; the latest trophy only when the counts change).
 - Remove a profile with the three dots on its entry. Its device, entities and play time go with it.
 
+<a id="wake-from-fully-off"></a>
+## Wake from fully off
+
+Sony's wake-up over the network only reaches a console in rest mode. If something else in Home Assistant can start your PS5 when it is fully off, for example the button of a Bluetooth wake integration such as [wakepsx-on-bt](https://github.com/FreeTHX/wakepsx-on-bt), or a script of your own, set it under **Settings > Devices & services > PlayStation 5 > Configure > Wake entity** (a button or a script).
+
+- Switching the console on (power switch or media player) presses that entity whenever the console does not answer. In rest mode the network wake-up is used as before.
+- The switch shows "on" for up to two minutes while the console starts, then the console's real state counts again.
+- If the wake entity is unavailable or was deleted, switching on fails with a message that names it.
+- This integration does not use Bluetooth itself. Empty the field to go back to rest mode only.
+
 <a id="examples"></a>
 ## Examples
 
@@ -148,7 +158,7 @@ actions:
 
 ## Good to know
 
-- Wake-up works from rest mode only, not when the console is fully off.
+- Wake-up over the network works from rest mode only, not when the console is fully off. If something else in Home Assistant can wake it from fully off, set it as the wake entity, see [Wake from fully off](#wake-from-fully-off).
 - If the PS5 refuses rest mode (it does for about a minute after waking up), Home Assistant retries in the background and keeps showing off.
 - No game launching or button presses. That would need a full Remote Play session.
 - System updates are installed by the PS5 itself in rest mode. The update entity only shows that one is there.

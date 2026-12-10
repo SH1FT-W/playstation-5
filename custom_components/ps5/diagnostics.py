@@ -18,6 +18,7 @@ from .const import (
     CONF_PSN_TOKEN,
     CONF_REGIST_KEY,
     CONF_RP_KEY,
+    CONF_WAKE_ENTITY,
 )
 from .coordinator import PS5ConfigEntry
 
@@ -39,6 +40,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: PS5Conf
     data = coordinator.data
     return {
         "entry": async_redact_data(dict(entry.data), TO_REDACT),
+        "wake_entity": bool(entry.options.get(CONF_WAKE_ENTITY)),
         "state": data.state if data else None,
         "transition": data.transition if data else None,
         "status": async_redact_data(asdict(data.status), TO_REDACT) if data and data.status else None,

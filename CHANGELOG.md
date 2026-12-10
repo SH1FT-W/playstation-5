@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **New:** Wake entity for a console that is fully off. Wake-up over the network only works from rest mode. Under
+  **Configure** you can now choose a button or a script that can start the console when it is fully off, for example
+  the button of a Bluetooth wake integration. Switching the console on (power switch or media player) presses it
+  whenever the console does not answer the status query; from rest mode the network wake-up is used as before. The
+  switch then shows "on" for up to two minutes while the console starts. A wake entity that is unavailable or
+  deleted gives an error that names it. Refs #4
+- Tests: wake entity from fully off (button, script), not used from rest mode, unavailable or wrong kind, longer
+  transition, option stored, emptied and kept when the PSN cloud is switched on or off. Refs #4
+
 ## 26.12.2 – 03.12.2026
 
 - **Fix:** A new address for the console (found via DHCP, entered during setup or in "Reconfigure") now reloads the
