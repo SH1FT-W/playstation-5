@@ -13,6 +13,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
+import voluptuous as vol
 
 from custom_components.ps5 import psn
 from custom_components.ps5.const import DOMAIN
@@ -268,3 +269,32 @@ async def test_reauth_keeps_cloud_untouched(
     assert result["reason"] == "reauth_successful"
     assert not any(key.startswith("psn_") for key in setup.data)
     await hass.async_block_till_done()
+
+
+async def test_host_with_spaces_is_trimmed(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+    """An address pasted with a space or line break around it is used without them: the lookup fails otherwise
+    and the console looks like it does not answer."""
+    result = await setup.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": " 192.0.2.77\n"})
+    assert result["reason"] == "reconfigure_successful"
+    assert setup.data["host"] == "192.0.2.77"
+    await hass.async_block_till_done()
+
+    await hass.config_entries.async_remove(setup.entry_id)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": f" {HOST} "})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], LINK)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["host"] == HOST
+
+
+async def test_user_flow_hides_consoles_already_set_up(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console
+) -> None:
+    """A second PS5 is added from the list: the console that is already set up is not offered (picking it ended
+    the flow with "already set up")."""
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["step_id"] == "user"
+    field = next(k for k in result["data_schema"].schema if k == "host")
+    assert field.default is vol.UNDEFINED
+    assert result["data_schema"].schema[field] is str

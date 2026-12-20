@@ -189,11 +189,15 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            if (error := await self._use_host(user_input[CONF_HOST])) is None:
+            # An address pasted with a space or line break around it does not resolve
+            if (error := await self._use_host(str(user_input[CONF_HOST]).strip())) is None:
                 return await self.async_step_link()
             errors["base"] = error
         else:
-            self._found = await async_discover()
+            # Consoles that are already set up are not offered again: picking one ended the flow
+            configured = self._async_current_ids(include_ignore=False)
+            found = await async_discover()
+            self._found = {ip: status for ip, status in found.items() if format_mac(status.mac) not in configured}
         hosts = list(self._found)
         default = hosts[0] if hosts else vol.UNDEFINED
         field: Any = (
@@ -306,14 +310,15 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            status = await async_get_status(user_input[CONF_HOST])
+            host = str(user_input[CONF_HOST]).strip()
+            status = await async_get_status(host)
             if status is None:
                 errors["base"] = "cannot_connect"
             else:
                 await self.async_set_unique_id(format_mac(status.mac))
                 self._abort_if_unique_id_mismatch(reason="wrong_device")
                 # The entry's update listener reloads for the new address
-                return self.async_update_and_abort(entry, data={**entry.data, CONF_HOST: user_input[CONF_HOST]})
+                return self.async_update_and_abort(entry, data={**entry.data, CONF_HOST: host})
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=vol.Schema({vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}),

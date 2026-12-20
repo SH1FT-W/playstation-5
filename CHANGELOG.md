@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fix:** An IP address or host name pasted with a space or line break around it (during setup or in
+  "Reconfigure") is now used without them. Before, the name could not be looked up and the console seemed not to
+  answer ("The PS5 does not answer").
+- **Fix:** "Add integration" no longer offers a console that is already set up. With a second PS5, the first one
+  was preselected in the list, and picking it ended the setup with "This PS5 is already set up".
+- Tests: address with spaces in setup and "Reconfigure"; a console that is already set up is not in the list.
+
 ## 26.12.6 – 20.12.2026
 
 - **New:** French, Spanish, Italian and Dutch translations for setup, options, repairs, entities and error
