@@ -245,7 +245,7 @@
     },
     "error": {
       "invalid_npsso": "Sony hat das NPSSO-Token abgelehnt. Bei playstation.com neu anmelden und ein frisches kopieren.",
-      "psn_unreachable": "Sony war zum Nachschlagen der Konto-ID nicht erreichbar. Nochmal versuchen oder die ID eintragen."
+      "psn_unreachable": "Sony war nicht erreichbar. Später nochmal versuchen."
     }
   },
   "issues": {
@@ -263,7 +263,7 @@
         },
         "error": {
           "invalid_npsso": "Sony hat das NPSSO-Token abgelehnt. Bei playstation.com neu anmelden und ein frisches kopieren.",
-          "psn_unreachable": "Sony war zum Nachschlagen der Konto-ID nicht erreichbar. Nochmal versuchen oder die ID eintragen."
+          "psn_unreachable": "Sony war nicht erreichbar. Später nochmal versuchen."
         },
         "abort": {
           "entry_missing": "Die PS5 ist nicht mehr eingerichtet."
@@ -284,7 +284,7 @@
         },
         "error": {
           "invalid_npsso": "Sony hat das NPSSO-Token abgelehnt. Bei playstation.com neu anmelden und ein frisches kopieren.",
-          "psn_unreachable": "Sony war zum Nachschlagen der Konto-ID nicht erreichbar. Nochmal versuchen oder die ID eintragen."
+          "psn_unreachable": "Sony war nicht erreichbar. Später nochmal versuchen."
         },
         "abort": {
           "entry_missing": "Die PS5 ist nicht mehr eingerichtet."

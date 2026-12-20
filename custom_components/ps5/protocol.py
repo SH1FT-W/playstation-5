@@ -14,8 +14,10 @@ from base64 import b64decode, b64encode
 from dataclasses import dataclass
 import hashlib
 import hmac
+import ipaddress
 import logging
 import os
+import socket
 import struct
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
@@ -143,6 +145,26 @@ def parse_ddp(data: bytes) -> PS5Status | None:
     )
 
 
+async def _udp_address(host: str, port: int) -> tuple[str, int] | None:
+    """IPv4 address for a UDP send; None if a host name does not resolve.
+
+    A UDP socket resolves a host name passed to sendto with a blocking DNS lookup in the event loop: resolve it
+    in the executor instead. The sockets are bound to IPv4, so only IPv4 addresses count.
+    """
+    try:
+        ipaddress.IPv4Address(host)
+    except ValueError:
+        pass
+    else:
+        return host, port
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, port, family=socket.AF_INET, type=socket.SOCK_DGRAM)
+    except OSError as err:
+        _LOGGER.debug("%s not resolved: %s", host, err)
+        return None
+    return (str(infos[0][4][0]), port) if infos else None
+
+
 class _DDPProtocol(asyncio.DatagramProtocol):
     def __init__(self) -> None:
         self.responses: asyncio.Queue[tuple[bytes, str]] = asyncio.Queue()
@@ -152,12 +174,14 @@ class _DDPProtocol(asyncio.DatagramProtocol):
 
 
 async def _ddp_exchange(host: str, message: bytes, *, wait: float, broadcast: bool = False) -> list[tuple[bytes, str]]:
+    if (address := await _udp_address(host, DDP_PORT)) is None:
+        return []  # no address, no answer: off
     loop = asyncio.get_running_loop()
     transport, protocol = await loop.create_datagram_endpoint(
         _DDPProtocol, local_addr=("0.0.0.0", 0), allow_broadcast=broadcast
     )
     try:
-        transport.sendto(message, (host, DDP_PORT))
+        transport.sendto(message, address)
         if wait <= 0:
             return []
         results: list[tuple[bytes, str]] = []
@@ -303,11 +327,13 @@ class _RegistInitProtocol(asyncio.DatagramProtocol):
 
 async def async_register(host: str, account_id: str, pin: str, seconds: float = 5.0) -> Registration:
     """Mit PIN koppeln. Die PS5 muss gerade „Gerät verknüpfen“ anzeigen."""
+    if (address := await _udp_address(host, RP_PORT)) is None:
+        raise PS5Error(f"{host} nicht gefunden")
     loop = asyncio.get_running_loop()
     future: asyncio.Future[bytes] = loop.create_future()
     transport, _ = await loop.create_datagram_endpoint(lambda: _RegistInitProtocol(future), local_addr=("0.0.0.0", 0))
     try:
-        transport.sendto(b"SRC3", (host, RP_PORT))
+        transport.sendto(b"SRC3", address)
         try:
             answer = await asyncio.wait_for(future, seconds)
         except TimeoutError as err:

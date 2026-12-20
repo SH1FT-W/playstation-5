@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Fix:** A host name entered instead of an IP address (for example `ps5.fritz.box`) is now resolved without
+  blocking Home Assistant. Before, the status query every 5 seconds looked the name up inside Home Assistant's event
+  loop, which stalled it for as long as the DNS lookup took. A name that does not resolve counts as a console that
+  does not answer (off).
+- The error "Sony could not be reached" in the options and in the PSN login repair no longer talks about looking up
+  the account ID, which those forms do not do.
+- README and website: the PS5 menu is called **Link Device** (not "Pair device"), "New in" shows 26.12.
+- Tests: host name resolved outside the event loop for status, wake-up and linking; a name that does not resolve.
+
 ## 26.12.3 – 10.12.2026
 
 - **New:** Wake entity for a console that is fully off. Wake-up over the network only works from rest mode. Under

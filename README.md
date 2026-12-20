@@ -32,7 +32,7 @@ The PS5 does not tell the local network which game is running. If you want the g
 | Trophies, online status, PS Plus, avatar | | ✓ |
 | More PSN profiles (family, friends via Remote Play) | | ✓ |
 
-**New in 26.11:** play time sensors for daily limits, and the PSN login can be switched on right in setup. Every change is in the [changelog](CHANGELOG.md).
+**New in 26.12:** more PSN profiles per console for the family and friends, and a [wake entity](#wake-from-fully-off) that starts a console that is fully off. Every change is in the [changelog](CHANGELOG.md).
 
 <a id="get-started"></a><a id="install"></a><a id="set-up"></a>
 ## Get started
@@ -43,7 +43,7 @@ Before you start, check three switches on the PS5: **Enable Remote Play**, and u
 
 1. **Install it.** Search for **PlayStation 5** under **Settings > Marketplace** (called HACS before Home Assistant 2026.11), download it and restart Home Assistant.
 2. **Add the console.** It usually shows up under **Settings > Devices & services > Discovered**. If not, choose **Add integration > PlayStation 5**. It has to be on or in rest mode.
-3. **Pair it.** On the PS5 open **Settings > System > Remote Play > Pair device** and enter the 8-digit PIN in Home Assistant.
+3. **Pair it.** On the PS5 open **Settings > System > Remote Play > Link Device** and enter the 8-digit PIN in Home Assistant.
 4. **Your PSN account.** Enter the account ID if you know it (it is filled in when the PlayStation Network integration is set up). Otherwise paste an NPSSO token: sign in at playstation.com, open https://ca.account.sony.com/api/v1/ssocookie and copy the value after `npsso`. Leave **Also use the NPSSO token for the PSN cloud** ticked to switch on game, trophies and online status right away.
 
 You can add the PSN login later under **three dots > Configure**. A new IP address is picked up by itself; if not, use **three dots > Reconfigure**.
@@ -70,7 +70,7 @@ IDs for a console named "PlayStation 5". Names are in English and German.
 | `update.playstation_5_system_software` | Installed version against Sony's latest, with release notes. |
 
 <details>
-<summary>With the PSN login (13 more)</summary>
+<summary>With the PSN login</summary>
 
 | Entity | Shows |
 |:--|:--|
@@ -166,7 +166,7 @@ actions:
 <details>
 <summary>Troubleshooting</summary>
 
-- **"The PS5 is not waiting for pairing".** Keep **Pair device** open on the PS5 until Home Assistant is done.
+- **"The PS5 is not waiting for a link".** Keep **Link Device** open on the PS5 until Home Assistant is done.
 - **Switching off asks for a new PIN.** The device was removed on the PS5 under Remote Play. Pair again.
 - **Wake-up does nothing.** Check the three rest mode switches under [Get started](#get-started).
 - **Cloud entities unavailable.** Sony is not reachable or the login was rejected. Look at **Settings > Repairs**.

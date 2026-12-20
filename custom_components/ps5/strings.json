@@ -245,7 +245,7 @@
     },
     "error": {
       "invalid_npsso": "Sony rejected the NPSSO token. Sign in again at playstation.com and copy a fresh one.",
-      "psn_unreachable": "Sony could not be reached to look up the account ID. Try again or enter the ID."
+      "psn_unreachable": "Sony could not be reached. Try again later."
     }
   },
   "issues": {
@@ -263,7 +263,7 @@
         },
         "error": {
           "invalid_npsso": "Sony rejected the NPSSO token. Sign in again at playstation.com and copy a fresh one.",
-          "psn_unreachable": "Sony could not be reached to look up the account ID. Try again or enter the ID."
+          "psn_unreachable": "Sony could not be reached. Try again later."
         },
         "abort": {
           "entry_missing": "The PS5 is no longer set up."
@@ -284,7 +284,7 @@
         },
         "error": {
           "invalid_npsso": "Sony rejected the NPSSO token. Sign in again at playstation.com and copy a fresh one.",
-          "psn_unreachable": "Sony could not be reached to look up the account ID. Try again or enter the ID."
+          "psn_unreachable": "Sony could not be reached. Try again later."
         },
         "abort": {
           "entry_missing": "The PS5 is no longer set up."

@@ -101,3 +101,41 @@ async def test_read_head_rejects_garbage() -> None:
     reader = asyncio.StreamReader()
     reader.feed_data(b"HTTP/1.1 200 Ok\r\nRP-Nonce: abc\r\n\r\n")
     assert await P._read_head(reader, 1) == (200, {"rp-nonce": "abc"})
+
+
+async def test_host_name_resolved_off_the_event_loop(ps5: FakePS5, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A host name (instead of an IP) is resolved without blocking the event loop.
+
+    A UDP socket resolves a name passed to sendto with a blocking DNS lookup in the calling thread, here the event
+    loop, every 5 s. The name must reach the socket as an address already.
+    """
+    import socket
+
+    sent_to: list[str] = []
+    original = socket.socket.sendto
+
+    def spy(sock: socket.socket, data: bytes, *args: object) -> int:
+        sent_to.append(str(args[-1][0]))  # type: ignore[index]
+        return original(sock, data, *args)  # type: ignore[call-overload,no-any-return]
+
+    monkeypatch.setattr(socket.socket, "sendto", spy)
+    status = await P.async_get_status("localhost")
+    assert status is not None and status.host_id == HOST_ID
+    await P.async_wakeup("localhost", REGIST_KEY)
+    reg = await P.async_register("localhost", "1234567890123456789", PIN)
+    assert reg.regist_key == REGIST_KEY
+    assert sent_to and set(sent_to) == {"127.0.0.1"}
+
+
+async def test_unknown_host_name_is_no_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A name that does not resolve counts as a console that does not answer, not as an error."""
+    import socket
+
+    async def fail(*args: object, **kwargs: object) -> object:
+        raise socket.gaierror(socket.EAI_NONAME, "unknown")
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", fail)
+    assert await P.async_get_status("ps5.invalid", seconds=0.2) is None
+    await P.async_wakeup("ps5.invalid", REGIST_KEY)  # nothing to wake, no exception
+    with pytest.raises(P.PS5Error):
+        await P.async_register("ps5.invalid", "1234567890123456789", PIN, seconds=0.2)
