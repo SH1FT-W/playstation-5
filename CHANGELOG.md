@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.6 – 20.12.2026
+
 - **New:** French, Spanish, Italian and Dutch translations for setup, options, repairs, entities and error
   messages.
 - Setup and "Reconfigure" now say that a host name works as well as an IP address, and recommend a fixed IP address
