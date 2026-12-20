@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.4 – 20.12.2026
+
 - **Fix:** A host name entered instead of an IP address (for example `ps5.fritz.box`) is now resolved without
   blocking Home Assistant. Before, the status query every 5 seconds looked the name up inside Home Assistant's event
   loop, which stalled it for as long as the DNS lookup took. A name that does not resolve counts as a console that
