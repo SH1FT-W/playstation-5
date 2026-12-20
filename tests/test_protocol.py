@@ -127,6 +127,27 @@ async def test_host_name_resolved_off_the_event_loop(ps5: FakePS5, monkeypatch: 
     assert sent_to and set(sent_to) == {"127.0.0.1"}
 
 
+async def test_host_name_with_ipv6_first_connects_over_ipv4(ps5: FakePS5, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pairing over TCP uses the IPv4 address of a host name, like the UDP status query.
+
+    Resolvers often list an IPv6 address first (CI: localhost -> ::1); the console speaks IPv4 only.
+    """
+    import socket
+
+    loop = asyncio.get_running_loop()
+    real = loop.getaddrinfo
+
+    async def ipv6_first(host: str, port: object, *, family: int = 0, **kwargs: object) -> list:  # type: ignore[type-arg]
+        infos = await real(host, port, family=family, **kwargs)  # type: ignore[arg-type]
+        if family == socket.AF_INET:
+            return infos
+        return [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("::1", port, 0, 0)), *infos]
+
+    monkeypatch.setattr(loop, "getaddrinfo", ipv6_first)
+    reg = await P.async_register("localhost", "1234567890123456789", PIN)
+    assert reg.regist_key == REGIST_KEY
+
+
 async def test_unknown_host_name_is_no_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     """A name that does not resolve counts as a console that does not answer, not as an error."""
     import socket

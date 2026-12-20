@@ -345,7 +345,7 @@ async def async_register(host: str, account_id: str, pin: str, seconds: float = 
 
     cipher, request = build_registration(account_id_b64(account_id), pin, os.urandom(16))
     try:
-        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT), seconds)
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT, family=socket.AF_INET), seconds)
         try:
             writer.write(request)
             await writer.drain()
@@ -434,7 +434,7 @@ async def async_standby(host: str, regist_key: str, rp_key: str, seconds: float 
     base = {"Host": f"{host}:{RP_PORT}", "User-Agent": USER_AGENT, "Content-Length": "0", "RP-Version": RP_VERSION}
     try:
         # 1. Init: liefert die Nonce
-        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT), seconds)
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT, family=socket.AF_INET), seconds)
         try:
             writer.write(
                 _http_get("/sie/ps5/rp/sess/init", {**base, "Connection": "close", "RP-Registkey": regist_key})
@@ -454,7 +454,7 @@ async def async_standby(host: str, regist_key: str, rp_key: str, seconds: float 
         cipher = SessionCipher(rp_aes_key(nonce, bytes.fromhex(rp_key)), rp_nonce(nonce))
 
         # 2. Steuer-Sitzung: dieselbe TCP-Verbindung trägt danach die Nachrichten
-        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT), seconds)
+        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT, family=socket.AF_INET), seconds)
         try:
             writer.write(_http_get("/sie/ps5/rp/sess/ctrl", session_headers(host, regist_key, cipher)))
             await writer.drain()

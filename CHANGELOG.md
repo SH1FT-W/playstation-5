@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 26.12.5 – 20.12.2026
+
+- **Fix:** Linking, turning off and waking with a host name instead of an IP address now always connect over
+  IPv4. When the name also had an IPv6 address listed first, the connection went there and the console, which
+  only speaks IPv4, was not reached.
+
 ## 26.12.4 – 20.12.2026
 
 - **Fix:** A host name entered instead of an IP address (for example `ps5.fritz.box`) is now resolved without
