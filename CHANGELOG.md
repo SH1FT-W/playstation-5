@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.7 – 20.12.2026
+
 - **Fix:** An IP address or host name pasted with a space or line break around it (during setup or in
   "Reconfigure") is now used without them. Before, the name could not be looked up and the console seemed not to
   answer ("The PS5 does not answer").
