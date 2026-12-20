@@ -311,7 +311,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
     </div>
       <p class="meta reveal d3">
       <span class="pill"><i></i><span id="ps5-version">Version 26.12.5</span></span>
-      <span class="en">Home Assistant 2026.9 or newer &middot; English and German &middot; GPLv3</span><span class="de">Home Assistant 2026.9 oder neuer &middot; Deutsch und Englisch &middot; GPLv3</span>
+      <span class="en">Home Assistant 2026.9 or newer &middot; English, German, French, Spanish, Italian, Dutch &middot; GPLv3</span><span class="de">Home Assistant 2026.9 oder neuer &middot; Deutsch, Englisch, Französisch, Spanisch, Italienisch, Niederländisch &middot; GPLv3</span>
     </p>
     </div>
     <div class="s-lanes" aria-hidden="true">
@@ -331,7 +331,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
     <div class="bento">
       <div class="b s4 reveal"><span class="tag">26.12.1</span><h3><span class="en">More PSN profiles</span><span class="de">Mehr PSN-Profile</span></h3><p><span class="en">Children with their own accounts or friends via Remote Play: each profile gets its own device with game, trophies and play time on this PS5.</span><span class="de">Kinder mit eigenem Konto oder Freunde per Remote Play: Jedes Profil bekommt ein eigenes Gerät mit Spiel, Trophäen und Spielzeit an dieser PS5.</span></p></div>
       <div class="b s4 reveal d1"><span class="tag">26.12.3</span><h3><span class="en">Wake from fully off</span><span class="de">Wecken aus ganz aus</span></h3><p><span class="en">Pick a button or script, for example a Bluetooth wake integration, and switching on starts a console that is fully off.</span><span class="de">Eine Taste oder ein Skript wählen, etwa eine Bluetooth-Weck-Integration, und Einschalten startet auch eine ganz ausgeschaltete Konsole.</span></p></div>
-      <div class="b s4 reveal d2"><span class="tag">26.11.5</span><h3><span class="en">Latest trophy</span><span class="de">Neueste Trophäe</span></h3><p><span class="en">The most recently earned trophy with grade, game, icon and how rare it is.</span><span class="de">Die zuletzt verdiente Trophäe mit Stufe, Spiel, Symbol und wie selten sie ist.</span></p></div>
+      <div class="b s4 reveal d2"><span class="tag">26.12.6</span><h3><span class="en">Six languages</span><span class="de">Sechs Sprachen</span></h3><p><span class="en">Setup, entities and repairs now also in French, Spanish, Italian and Dutch, with a tip for a fixed address during setup.</span><span class="de">Einrichtung, Entitäten und Reparaturen jetzt auch auf Französisch, Spanisch, Italienisch und Niederländisch, mit Tipp für eine feste Adresse bei der Einrichtung.</span></p></div>
     </div>
     <p class="cap reveal"><span class="en">Every change, release by release: the <a href="https://github.com/SH1FT-W/playstation-5/blob/main/CHANGELOG.md">changelog</a>.</span><span class="de">Jede Änderung, Release für Release: das <a href="https://github.com/SH1FT-W/playstation-5/blob/main/CHANGELOG.md">Changelog</a>.</span></p>
   </div>
@@ -392,7 +392,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
     <div class="head center reveal">
       <p class="eyebrow"><span class="en">Entities</span><span class="de">Entitäten</span></p>
       <h2><span class="en">Local first.<br>Cloud on top.</span><span class="de">Erst lokal.<br>Cloud obendrauf.</span></h2>
-      <p class="lead"><span class="en">All IDs start with the device name, for example <code>switch.playstation_5_power</code>. Names in English and German.</span><span class="de">Alle IDs beginnen mit dem Gerätenamen, zum Beispiel <code>switch.playstation_5_power</code>. Namen auf Deutsch und Englisch.</span></p>
+      <p class="lead"><span class="en">All IDs start with the device name, for example <code>switch.playstation_5_power</code>. Names in English, German, French, Spanish, Italian and Dutch.</span><span class="de">Alle IDs beginnen mit dem Gerätenamen, zum Beispiel <code>switch.playstation_5_power</code>. Namen auf Deutsch, Englisch, Französisch, Spanisch, Italienisch und Niederländisch.</span></p>
     </div>
     <div class="reveal">
       <table class="tbl">
@@ -446,10 +446,10 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
         <p class="muted"><span class="en">Search for PlayStation 5 in the Marketplace.</span><span class="de">Im Marketplace nach PlayStation 5 suchen.</span></p>
         <ol class="steps">
           <li class="en"><b>Marketplace</b>, search for PlayStation 5, Download, restart Home Assistant.</li>
-          <li class="en"><b>Add the console.</b> It usually shows up under Settings, Devices &amp; services, Discovered. Otherwise add the PlayStation 5 integration and pick it or enter its IP address.</li>
+          <li class="en"><b>Add the console.</b> It usually shows up under Settings, Devices &amp; services, Discovered. Otherwise add the PlayStation 5 integration and pick it or enter its IP address or host name. Best give it a fixed IP address in your router (DHCP reservation).</li>
           <li class="en"><b>Pair it.</b> On the PS5 open Settings, System, Remote Play, Link Device, and enter the PIN. For the PSN account ID enter the number, or paste an NPSSO token instead.</li>
           <li class="de"><b>Marketplace</b>, nach PlayStation 5 suchen, Herunterladen, Home Assistant neu starten.</li>
-          <li class="de"><b>Füge die Konsole hinzu.</b> Sie erscheint meist unter Einstellungen, Geräte &amp; Dienste, Entdeckt. Sonst die Integration PlayStation 5 hinzufügen und sie auswählen oder die IP-Adresse eingeben.</li>
+          <li class="de"><b>Füge die Konsole hinzu.</b> Sie erscheint meist unter Einstellungen, Geräte &amp; Dienste, Entdeckt. Sonst die Integration PlayStation 5 hinzufügen und sie auswählen oder die IP-Adresse oder den Hostnamen eingeben. Am besten bekommt sie im Router eine feste IP-Adresse (DHCP-Reservierung).</li>
           <li class="de"><b>Koppeln.</b> An der PS5 Einstellungen, System, Remote Play, Gerät verknüpfen öffnen und die PIN eingeben. Für die PSN-Konto-ID die Zahl eintragen oder stattdessen ein NPSSO-Token einfügen.</li>
         </ol>
         <a class="btn" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=SH1FT-W&amp;repository=playstation-5&amp;category=integration"><span class="en">Open in the Marketplace</span><span class="de">Im Marketplace öffnen</span></a>

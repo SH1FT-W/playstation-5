@@ -141,8 +141,20 @@ def test_translations_complete() -> None:
         return {k for key, value in tree.items() for k in keys(value, f"{prefix}.{key}")}
 
     strings = keys(json.loads((root / "strings.json").read_text()))
-    for language in ("en", "de"):
+    languages = sorted(path.stem for path in (root / "translations").glob("*.json"))
+    assert languages == ["de", "en", "es", "fr", "it", "nl"]
+    for language in languages:
         assert keys(json.loads((root / "translations" / f"{language}.json").read_text())) == strings
+
+
+def test_address_hint_in_every_language() -> None:
+    """Setup and reconfigure explain a fixed IP (DHCP reservation) or a host name in every language."""
+    root = Path(__file__).parent.parent / "custom_components" / "ps5"
+    for path in [root / "strings.json", *sorted((root / "translations").glob("*.json"))]:
+        steps = json.loads(path.read_text(encoding="utf-8"))["config"]["step"]
+        for step in ("user", "reconfigure"):
+            assert "DHCP" in steps[step]["description"], (path.name, step)
+            assert steps[step]["data_description"]["host"], (path.name, step)
 
 
 async def _to_link(hass: HomeAssistant) -> str:

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **New:** French, Spanish, Italian and Dutch translations for setup, options, repairs, entities and error
+  messages.
+- Setup and "Reconfigure" now say that a host name works as well as an IP address, and recommend a fixed IP address
+  for the console in the router (DHCP reservation), so Home Assistant always finds it at the same address.
+- Tests: all six languages have every key; the address hint is in every language.
+
 ## 26.12.5 – 20.12.2026
 
 - **Fix:** Linking, turning off and waking with a host name instead of an IP address now always connect over

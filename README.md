@@ -42,7 +42,7 @@ The PS5 does not tell the local network which game is running. If you want the g
 Before you start, check three switches on the PS5: **Enable Remote Play**, and under **Power Saving > Features Available in Rest Mode** both **Stay Connected to the Internet** and **Enable Turning On PS5 from Network**. Without them it cannot be woken.
 
 1. **Install it.** Search for **PlayStation 5** under **Settings > Marketplace** (called HACS before Home Assistant 2026.11), download it and restart Home Assistant.
-2. **Add the console.** It usually shows up under **Settings > Devices & services > Discovered**. If not, choose **Add integration > PlayStation 5**. It has to be on or in rest mode.
+2. **Add the console.** It usually shows up under **Settings > Devices & services > Discovered**. If not, choose **Add integration > PlayStation 5** and pick it or enter its IP address or host name. It has to be on or in rest mode. Tip: give the PS5 a fixed IP address in your router (DHCP reservation) or use its host name, so it always stays at the same address.
 3. **Pair it.** On the PS5 open **Settings > System > Remote Play > Link Device** and enter the 8-digit PIN in Home Assistant.
 4. **Your PSN account.** Enter the account ID if you know it (it is filled in when the PlayStation Network integration is set up). Otherwise paste an NPSSO token: sign in at playstation.com, open https://ca.account.sony.com/api/v1/ssocookie and copy the value after `npsso`. Leave **Also use the NPSSO token for the PSN cloud** ticked to switch on game, trophies and online status right away.
 
@@ -59,7 +59,7 @@ You can add the PSN login later under **three dots > Configure**. A new IP addre
 <a id="entities"></a>
 ## Entities
 
-IDs for a console named "PlayStation 5". Names are in English and German.
+IDs for a console named "PlayStation 5". Names and setup texts are in English, German, French, Spanish, Italian and Dutch.
 
 | Entity | Shows |
 |:--|:--|

@@ -1,0 +1,299 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "PlayStation 5",
+        "description": "Selecciona tu PS5 o introduce su dirección IP o su nombre de host. Debe estar encendida o en modo de reposo.\n\nConsejo: asigna a la PS5 una dirección IP fija en tu router (reserva DHCP) o introduce su nombre de host, para que Home Assistant la encuentre siempre en la misma dirección.",
+        "data": {
+          "host": "PS5"
+        },
+        "data_description": {
+          "host": "Encontrada en tu red, o introduce una dirección IP o un nombre de host."
+        }
+      },
+      "link": {
+        "title": "Vincular {name}",
+        "description": "En la PS5, abre Ajustes → Sistema → Uso a distancia → Vincular dispositivo e introduce el PIN de 8 dígitos.\n\nID de cuenta de PSN: introdúcela si la conoces (numérica). Si no, deja el campo vacío y pega en su lugar un token NPSSO: inicia sesión en playstation.com, abre {sso_url} y copia el valor que sigue a \"npsso\". Con la casilla marcada, el token también activa la nube de PSN opcional (juego, trofeos, estado en línea) y se queda en Home Assistant para que el inicio de sesión se renueve solo. Sin marcar, el token solo se usa una vez para buscar la ID y no se guarda.",
+        "data": {
+          "account_id": "ID de cuenta de PSN",
+          "npsso": "Token NPSSO (en lugar de la ID de cuenta)",
+          "pin": "PIN",
+          "psn_cloud": "Usar también el token NPSSO para la nube de PSN"
+        },
+        "data_description": {
+          "npsso": "64 caracteres de {sso_url} tras iniciar sesión en playstation.com.",
+          "psn_cloud": "Juego, trofeos y estado en línea. Se puede desactivar más tarde en las opciones."
+        }
+      },
+      "reconfigure": {
+        "title": "PlayStation 5",
+        "description": "Introduce la nueva dirección de la PS5. La vinculación se mantiene. Una dirección IP fija en tu router (reserva DHCP) o un nombre de host te ahorrará este paso la próxima vez.",
+        "data": {
+          "host": "Dirección IP o nombre de host"
+        },
+        "data_description": {
+          "host": "Por ejemplo 192.168.1.50 o el nombre de host que tu router asigna a la PS5."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "La PS5 no responde. ¿Está encendida o en modo de reposo?",
+      "not_linking": "La PS5 no está esperando una vinculación. Abre primero \"Vincular dispositivo\" en la PS5.",
+      "link_failed": "La vinculación ha fallado: PIN o ID de cuenta incorrectos.",
+      "invalid_pin": "El PIN tiene 8 dígitos.",
+      "invalid_account": "Introduce la ID numérica de la cuenta de PSN.",
+      "invalid_npsso": "Sony ha rechazado el token NPSSO. Vuelve a iniciar sesión en playstation.com y copia uno nuevo.",
+      "psn_unreachable": "No se ha podido contactar con Sony para buscar la ID de cuenta. Inténtalo de nuevo o introduce la ID.",
+      "account_missing": "Introduce la ID de cuenta de PSN o un token NPSSO."
+    },
+    "abort": {
+      "already_configured": "Esta PS5 ya está configurada.",
+      "cannot_connect": "La PS5 no responde.",
+      "reauth_successful": "PS5 vinculada de nuevo.",
+      "reconfigure_successful": "Ajustes guardados.",
+      "wrong_device": "En esta dirección responde otra PS5."
+    }
+  },
+  "config_subentries": {
+    "profile": {
+      "entry_type": "Perfil de PSN",
+      "initiate_flow": {
+        "user": "Añadir perfil de PSN",
+        "reconfigure": "Cambiar ID online"
+      },
+      "step": {
+        "user": {
+          "title": "Añadir perfil de PSN",
+          "description": "Muestra el estado en línea, el juego, los trofeos y el tiempo de juego de otro perfil de PSN que usa {name}, por ejemplo la cuenta de un hijo o de un amigo que juega con Uso a distancia. Se lee con el inicio de sesión de PSN de {name}, así que las dos cuentas deben ser amigas en PSN y los ajustes de privacidad del perfil deben permitir que los amigos vean su estado en línea y sus trofeos.",
+          "data": {
+            "online_id": "ID online"
+          },
+          "data_description": {
+            "online_id": "El nombre de PSN del perfil, tal como aparece en la consola."
+          }
+        },
+        "reconfigure": {
+          "title": "Cambiar ID online",
+          "description": "Introduce la ID online actual del perfil, por ejemplo después de cambiarle el nombre en PSN. Debe seguir siendo la misma cuenta de PSN.",
+          "data": {
+            "online_id": "ID online"
+          },
+          "data_description": {
+            "online_id": "El nombre de PSN del perfil, tal como aparece en la consola."
+          }
+        }
+      },
+      "error": {
+        "invalid_online_id": "Una ID online tiene de 3 a 16 letras, números, guiones o guiones bajos.",
+        "profile_not_found": "Sony no conoce ningún perfil de PSN con esta ID online.",
+        "psn_expired": "El inicio de sesión de PSN de esta consola ha caducado. Renuévalo primero en Reparaciones.",
+        "psn_unreachable": "No se ha podido contactar con Sony. Inténtalo más tarde."
+      },
+      "abort": {
+        "cloud_off": "Los perfiles adicionales necesitan la nube de PSN de esta consola. Actívala primero en las opciones (y comprueba que la consola esté configurada y cargada).",
+        "own_account": "Esta es la cuenta de PSN de la propia consola. Sus valores ya están en el dispositivo de la consola.",
+        "already_configured": "Este perfil de PSN ya está añadido a esta consola.",
+        "wrong_account": "Esta ID online pertenece a otra cuenta de PSN. Elimina el perfil y añade el nuevo en su lugar.",
+        "reconfigure_successful": "Ajustes guardados."
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "power": {
+        "name": "Encendido"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Estado",
+        "state": {
+          "on": "Encendida",
+          "rest": "Modo de reposo",
+          "off": "Apagada"
+        }
+      },
+      "game": {
+        "name": "Juego"
+      },
+      "online_status": {
+        "name": "Estado en línea",
+        "state": {
+          "offline": "Desconectado",
+          "availabletoplay": "En línea",
+          "availabletocommunicate": "En línea (app)",
+          "busy": "Ocupado"
+        }
+      },
+      "last_online": {
+        "name": "Última vez en línea"
+      },
+      "trophy_level": {
+        "name": "Nivel de trofeos"
+      },
+      "trophy_progress": {
+        "name": "Progreso del nivel de trofeos"
+      },
+      "trophies_platinum": {
+        "name": "Trofeos de platino"
+      },
+      "trophies_gold": {
+        "name": "Trofeos de oro"
+      },
+      "trophies_silver": {
+        "name": "Trofeos de plata"
+      },
+      "trophies_bronze": {
+        "name": "Trofeos de bronce"
+      },
+      "latest_trophy": {
+        "name": "Último trofeo"
+      },
+      "online_id": {
+        "name": "ID online"
+      },
+      "psn_token_expires": {
+        "name": "Caducidad del inicio de sesión de PSN"
+      },
+      "playtime_today": {
+        "name": "Tiempo de juego hoy",
+        "state_attributes": {
+          "games": {
+            "name": "Juegos"
+          },
+          "in_game": {
+            "name": "En juego"
+          }
+        }
+      },
+      "playtime_week": {
+        "name": "Tiempo de juego esta semana",
+        "state_attributes": {
+          "games": {
+            "name": "Juegos"
+          },
+          "in_game": {
+            "name": "En juego"
+          }
+        }
+      },
+      "playtime_game_today": {
+        "name": "Tiempo en juegos hoy",
+        "state_attributes": {
+          "games": {
+            "name": "Juegos"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "ps_plus": {
+        "name": "PlayStation Plus"
+      },
+      "on_console": {
+        "name": "En esta PS5"
+      }
+    },
+    "image": {
+      "game_cover": {
+        "name": "Portada del juego"
+      },
+      "avatar": {
+        "name": "Avatar"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Software del sistema"
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "La PS5 no ha aceptado el comando: {error}"
+    },
+    "not_linked": {
+      "message": "La PS5 ya no reconoce esta vinculación. Vuelve a vincularla."
+    },
+    "psn_expired": {
+      "message": "El inicio de sesión de PSN ha caducado. Renuévalo en Reparaciones."
+    },
+    "psn_unreachable": {
+      "message": "No se puede contactar con PlayStation Network: {error}"
+    },
+    "firmware_unreachable": {
+      "message": "No se puede acceder a la página del software del sistema de Sony: {error}"
+    },
+    "firmware_no_version": {
+      "message": "No se ha encontrado ningún número de versión en la página del software del sistema de Sony."
+    },
+    "wake_entity_unavailable": {
+      "message": "La entidad de encendido {entity} no está disponible, así que la consola no se puede encender mientras está completamente apagada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Nube de PSN y encendido",
+        "description": "El control sigue siendo local. Con la nube de PSN, HA también muestra el juego en curso con su portada, el estado en línea, los trofeos, el avatar y PS Plus.\n\nPara activarla o renovarla: inicia sesión en playstation.com, abre {sso_url} y pega el valor que sigue a \"npsso\" (o la línea entera). El token se queda en Home Assistant para que el inicio de sesión se renueve solo; una reparación solo lo vuelve a pedir si Sony lo rechaza.\n\nEntidad de encendido: el encendido por red solo funciona desde el modo de reposo. Si hay otra cosa que puede encender tu consola cuando está completamente apagada, por ejemplo un botón de una integración de encendido por Bluetooth o un script, elígela aquí. Al encender la consola se usará siempre que la consola no responda; desde el modo de reposo no cambia nada.",
+        "data": {
+          "npsso": "Token NPSSO",
+          "disable_cloud": "Desactivar la nube de PSN",
+          "wake_entity": "Entidad de encendido para una consola completamente apagada"
+        },
+        "data_description": {
+          "wake_entity": "Un botón o un script. Déjalo vacío para encender solo desde el modo de reposo."
+        }
+      }
+    },
+    "error": {
+      "invalid_npsso": "Sony ha rechazado el token NPSSO. Vuelve a iniciar sesión en playstation.com y copia uno nuevo.",
+      "psn_unreachable": "No se ha podido contactar con Sony. Inténtalo más tarde."
+    }
+  },
+  "issues": {
+    "psn_token_expired": {
+      "title": "{name}: el inicio de sesión de PSN ha caducado",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Renovar inicio de sesión de PSN",
+            "description": "El juego, los trofeos y el estado en línea de {name} necesitan un nuevo inicio de sesión. Inicia sesión en playstation.com, abre {sso_url} y pega el valor que sigue a \"npsso\".",
+            "data": {
+              "npsso": "Token NPSSO"
+            }
+          }
+        },
+        "error": {
+          "invalid_npsso": "Sony ha rechazado el token NPSSO. Vuelve a iniciar sesión en playstation.com y copia uno nuevo.",
+          "psn_unreachable": "No se ha podido contactar con Sony. Inténtalo más tarde."
+        },
+        "abort": {
+          "entry_missing": "La PS5 ya no está configurada."
+        }
+      }
+    },
+    "psn_token_expiring": {
+      "title": "{name}: el inicio de sesión de PSN caduca pronto",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Renovar inicio de sesión de PSN",
+            "description": "El juego, los trofeos y el estado en línea de {name} necesitan un nuevo inicio de sesión. Inicia sesión en playstation.com, abre {sso_url} y pega el valor que sigue a \"npsso\".",
+            "data": {
+              "npsso": "Token NPSSO"
+            }
+          }
+        },
+        "error": {
+          "invalid_npsso": "Sony ha rechazado el token NPSSO. Vuelve a iniciar sesión en playstation.com y copia uno nuevo.",
+          "psn_unreachable": "No se ha podido contactar con Sony. Inténtalo más tarde."
+        },
+        "abort": {
+          "entry_missing": "La PS5 ya no está configurada."
+        }
+      }
+    }
+  }
+}

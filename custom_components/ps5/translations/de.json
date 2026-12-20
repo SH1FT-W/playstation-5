@@ -4,12 +4,12 @@
     "step": {
       "user": {
         "title": "PlayStation 5",
-        "description": "Wähle deine PS5 oder gib ihre IP-Adresse ein. Sie muss an sein oder im Ruhemodus.",
+        "description": "Wähle deine PS5 oder gib ihre IP-Adresse oder ihren Hostnamen ein. Sie muss an sein oder im Ruhemodus.\n\nTipp: Gib der PS5 im Router eine feste IP-Adresse (DHCP-Reservierung) oder trag ihren Hostnamen ein, damit Home Assistant sie immer unter derselben Adresse findet.",
         "data": {
           "host": "PS5"
         },
         "data_description": {
-          "host": "Im Netz gefunden, oder eine IP-Adresse eingeben."
+          "host": "Im Netz gefunden, oder eine IP-Adresse oder einen Hostnamen eingeben."
         }
       },
       "link": {
@@ -28,8 +28,12 @@
       },
       "reconfigure": {
         "title": "PlayStation 5",
+        "description": "Gib die neue Adresse der PS5 ein. Die Verknüpfung bleibt. Eine feste IP-Adresse im Router (DHCP-Reservierung) oder ein Hostname erspart dir diesen Schritt beim nächsten Mal.",
         "data": {
-          "host": "IP-Adresse"
+          "host": "IP-Adresse oder Hostname"
+        },
+        "data_description": {
+          "host": "Zum Beispiel 192.168.1.50 oder der Hostname, den dein Router der PS5 gibt."
         }
       }
     },

@@ -1,0 +1,299 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "PlayStation 5",
+        "description": "Kies je PS5 of voer het IP-adres of de hostnaam in. De console moet aan staan of in de rustmodus.\n\nTip: geef de PS5 in je router een vast IP-adres (DHCP-reservering) of voer de hostnaam in, zodat Home Assistant de console altijd op hetzelfde adres vindt.",
+        "data": {
+          "host": "PS5"
+        },
+        "data_description": {
+          "host": "Gevonden in je netwerk, of voer een IP-adres of een hostnaam in."
+        }
+      },
+      "link": {
+        "title": "{name} koppelen",
+        "description": "Open op de PS5 Instellingen → Systeem → Remote Play → Apparaat koppelen en voer de pincode van 8 cijfers in.\n\nPSN-account-ID: vul deze in als je hem kent (numeriek). Laat het veld anders leeg en plak in plaats daarvan een NPSSO-token: log in op playstation.com, open {sso_url} en kopieer de waarde na \"npsso\". Met het vinkje aan zet het token ook de optionele PSN-cloud aan (game, trofeeën, onlinestatus) en blijft het in Home Assistant, zodat de aanmelding zichzelf vernieuwt. Zonder vinkje wordt het token maar één keer gebruikt om de ID op te zoeken en niet opgeslagen.",
+        "data": {
+          "account_id": "PSN-account-ID",
+          "npsso": "NPSSO-token (in plaats van de account-ID)",
+          "pin": "Pincode",
+          "psn_cloud": "NPSSO-token ook voor de PSN-cloud gebruiken"
+        },
+        "data_description": {
+          "npsso": "64 tekens van {sso_url} nadat je bent ingelogd op playstation.com.",
+          "psn_cloud": "Game, trofeeën en onlinestatus. Kan later in de opties weer worden uitgezet."
+        }
+      },
+      "reconfigure": {
+        "title": "PlayStation 5",
+        "description": "Voer het nieuwe adres van de PS5 in. De koppeling blijft behouden. Een vast IP-adres in je router (DHCP-reservering) of een hostnaam bespaart je deze stap de volgende keer.",
+        "data": {
+          "host": "IP-adres of hostnaam"
+        },
+        "data_description": {
+          "host": "Bijvoorbeeld 192.168.1.50 of de hostnaam die je router aan de PS5 geeft."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "De PS5 reageert niet. Staat hij aan of in de rustmodus?",
+      "not_linking": "De PS5 wacht niet op een koppeling. Open eerst \"Apparaat koppelen\" op de PS5.",
+      "link_failed": "Koppelen mislukt: verkeerde pincode of account-ID.",
+      "invalid_pin": "De pincode heeft 8 cijfers.",
+      "invalid_account": "Voer de numerieke PSN-account-ID in.",
+      "invalid_npsso": "Sony heeft het NPSSO-token geweigerd. Log opnieuw in op playstation.com en kopieer een nieuw token.",
+      "psn_unreachable": "Sony was niet bereikbaar om de account-ID op te zoeken. Probeer het opnieuw of voer de ID in.",
+      "account_missing": "Voer de PSN-account-ID of een NPSSO-token in."
+    },
+    "abort": {
+      "already_configured": "Deze PS5 is al ingesteld.",
+      "cannot_connect": "De PS5 reageert niet.",
+      "reauth_successful": "PS5 opnieuw gekoppeld.",
+      "reconfigure_successful": "Instellingen opgeslagen.",
+      "wrong_device": "Op dit adres reageert een andere PS5."
+    }
+  },
+  "config_subentries": {
+    "profile": {
+      "entry_type": "PSN-profiel",
+      "initiate_flow": {
+        "user": "PSN-profiel toevoegen",
+        "reconfigure": "Online-ID wijzigen"
+      },
+      "step": {
+        "user": {
+          "title": "PSN-profiel toevoegen",
+          "description": "Toon onlinestatus, game, trofeeën en speeltijd van een ander PSN-profiel dat {name} gebruikt, bijvoorbeeld het account van een kind of van een vriend die via Remote Play speelt. Het wordt gelezen met de PSN-aanmelding van {name}, dus de twee accounts moeten PSN-vrienden zijn en de privacyinstellingen van het profiel moeten vrienden de onlinestatus en trofeeën laten zien.",
+          "data": {
+            "online_id": "Online-ID"
+          },
+          "data_description": {
+            "online_id": "De PSN-naam van het profiel, zoals die op de console staat."
+          }
+        },
+        "reconfigure": {
+          "title": "Online-ID wijzigen",
+          "description": "Voer de huidige online-ID van het profiel in, bijvoorbeeld nadat het op PSN een nieuwe naam heeft gekregen. Het moet nog steeds hetzelfde PSN-account zijn.",
+          "data": {
+            "online_id": "Online-ID"
+          },
+          "data_description": {
+            "online_id": "De PSN-naam van het profiel, zoals die op de console staat."
+          }
+        }
+      },
+      "error": {
+        "invalid_online_id": "Een online-ID heeft 3 tot 16 letters, cijfers, koppeltekens of underscores.",
+        "profile_not_found": "Sony kent geen PSN-profiel met deze online-ID.",
+        "psn_expired": "De PSN-aanmelding van deze console is verlopen. Vernieuw die eerst onder Reparaties.",
+        "psn_unreachable": "Sony was niet bereikbaar. Probeer het later opnieuw."
+      },
+      "abort": {
+        "cloud_off": "Extra profielen hebben de PSN-cloud van deze console nodig. Zet die eerst aan in de opties (en zorg dat de console is ingesteld en geladen).",
+        "own_account": "Dit is het eigen PSN-account van de console. De waarden staan al op het apparaat van de console.",
+        "already_configured": "Dit PSN-profiel is al aan deze console toegevoegd.",
+        "wrong_account": "Deze online-ID hoort bij een ander PSN-account. Verwijder het profiel en voeg in plaats daarvan het nieuwe toe.",
+        "reconfigure_successful": "Instellingen opgeslagen."
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "power": {
+        "name": "Aan/uit"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "on": "Aan",
+          "rest": "Rustmodus",
+          "off": "Uit"
+        }
+      },
+      "game": {
+        "name": "Game"
+      },
+      "online_status": {
+        "name": "Onlinestatus",
+        "state": {
+          "offline": "Offline",
+          "availabletoplay": "Online",
+          "availabletocommunicate": "Online (app)",
+          "busy": "Bezet"
+        }
+      },
+      "last_online": {
+        "name": "Laatst online"
+      },
+      "trophy_level": {
+        "name": "Trofeeënniveau"
+      },
+      "trophy_progress": {
+        "name": "Voortgang trofeeënniveau"
+      },
+      "trophies_platinum": {
+        "name": "Platina trofeeën"
+      },
+      "trophies_gold": {
+        "name": "Gouden trofeeën"
+      },
+      "trophies_silver": {
+        "name": "Zilveren trofeeën"
+      },
+      "trophies_bronze": {
+        "name": "Bronzen trofeeën"
+      },
+      "latest_trophy": {
+        "name": "Laatste trofee"
+      },
+      "online_id": {
+        "name": "Online-ID"
+      },
+      "psn_token_expires": {
+        "name": "PSN-aanmelding verloopt"
+      },
+      "playtime_today": {
+        "name": "Speeltijd vandaag",
+        "state_attributes": {
+          "games": {
+            "name": "Games"
+          },
+          "in_game": {
+            "name": "In game"
+          }
+        }
+      },
+      "playtime_week": {
+        "name": "Speeltijd deze week",
+        "state_attributes": {
+          "games": {
+            "name": "Games"
+          },
+          "in_game": {
+            "name": "In game"
+          }
+        }
+      },
+      "playtime_game_today": {
+        "name": "Speeltijd in games vandaag",
+        "state_attributes": {
+          "games": {
+            "name": "Games"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "ps_plus": {
+        "name": "PlayStation Plus"
+      },
+      "on_console": {
+        "name": "Op deze PS5"
+      }
+    },
+    "image": {
+      "game_cover": {
+        "name": "Gamecover"
+      },
+      "avatar": {
+        "name": "Avatar"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Systeemsoftware"
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "De PS5 heeft de opdracht niet aangenomen: {error}"
+    },
+    "not_linked": {
+      "message": "De PS5 kent deze koppeling niet meer. Koppel hem opnieuw."
+    },
+    "psn_expired": {
+      "message": "PSN-aanmelding verlopen. Vernieuw die onder Reparaties."
+    },
+    "psn_unreachable": {
+      "message": "PlayStation Network niet bereikbaar: {error}"
+    },
+    "firmware_unreachable": {
+      "message": "Systeemsoftwarepagina van Sony niet bereikbaar: {error}"
+    },
+    "firmware_no_version": {
+      "message": "Geen versienummer gevonden op de systeemsoftwarepagina van Sony."
+    },
+    "wake_entity_unavailable": {
+      "message": "De wekentiteit {entity} is niet beschikbaar, dus de console kan niet worden gewekt terwijl hij helemaal uit staat."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "PSN-cloud en wekken",
+        "description": "De bediening blijft lokaal. Met de PSN-cloud toont HA ook de lopende game met cover, onlinestatus, trofeeën, avatar en PS Plus.\n\nOm hem aan te zetten of te vernieuwen: log in op playstation.com, open {sso_url} en plak de waarde na \"npsso\" (of de hele regel). Het token blijft in Home Assistant, zodat de aanmelding zichzelf vernieuwt; een reparatie vraagt er alleen opnieuw om als Sony het weigert.\n\nWekentiteit: wekken via het netwerk werkt alleen vanuit de rustmodus. Als iets anders je console kan wekken wanneer hij helemaal uit staat, bijvoorbeeld een knop van een Bluetooth-wekintegratie of een script, kies dat dan hier. Bij het aanzetten van de console wordt het dan gebruikt zodra de console niet reageert; vanuit de rustmodus verandert er niets.",
+        "data": {
+          "npsso": "NPSSO-token",
+          "disable_cloud": "PSN-cloud uitzetten",
+          "wake_entity": "Wekentiteit voor een console die helemaal uit staat"
+        },
+        "data_description": {
+          "wake_entity": "Een knop of script. Laat leeg om alleen vanuit de rustmodus te wekken."
+        }
+      }
+    },
+    "error": {
+      "invalid_npsso": "Sony heeft het NPSSO-token geweigerd. Log opnieuw in op playstation.com en kopieer een nieuw token.",
+      "psn_unreachable": "Sony was niet bereikbaar. Probeer het later opnieuw."
+    }
+  },
+  "issues": {
+    "psn_token_expired": {
+      "title": "{name}: PSN-aanmelding verlopen",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "PSN-aanmelding vernieuwen",
+            "description": "Game, trofeeën en onlinestatus van {name} hebben een nieuwe aanmelding nodig. Log in op playstation.com, open {sso_url} en plak de waarde na \"npsso\".",
+            "data": {
+              "npsso": "NPSSO-token"
+            }
+          }
+        },
+        "error": {
+          "invalid_npsso": "Sony heeft het NPSSO-token geweigerd. Log opnieuw in op playstation.com en kopieer een nieuw token.",
+          "psn_unreachable": "Sony was niet bereikbaar. Probeer het later opnieuw."
+        },
+        "abort": {
+          "entry_missing": "De PS5 is niet meer ingesteld."
+        }
+      }
+    },
+    "psn_token_expiring": {
+      "title": "{name}: PSN-aanmelding verloopt binnenkort",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "PSN-aanmelding vernieuwen",
+            "description": "Game, trofeeën en onlinestatus van {name} hebben een nieuwe aanmelding nodig. Log in op playstation.com, open {sso_url} en plak de waarde na \"npsso\".",
+            "data": {
+              "npsso": "NPSSO-token"
+            }
+          }
+        },
+        "error": {
+          "invalid_npsso": "Sony heeft het NPSSO-token geweigerd. Log opnieuw in op playstation.com en kopieer een nieuw token.",
+          "psn_unreachable": "Sony was niet bereikbaar. Probeer het later opnieuw."
+        },
+        "abort": {
+          "entry_missing": "De PS5 is niet meer ingesteld."
+        }
+      }
+    }
+  }
+}
