@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fix:** When the console temporarily refuses the control session for rest mode (reason `80108bff`), Home Assistant
+  tries again. Before, it asked to link the PS5 again although the link was fine. Refs #6
+- Rest mode errors in the log name the step that failed and the reason ("control connection: ECONNRESET" instead of
+  "Ruhemodus: "), never the console's address, and all log messages are in English. The debug log also shows the steps
+  of a rest mode command. Refs #6
+
 ## 26.12.7 – 20.12.2026
 
 - **Fix:** An IP address or host name pasted with a space or line break around it (during setup or in

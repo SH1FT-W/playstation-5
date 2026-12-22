@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from base64 import b64decode, b64encode
 from dataclasses import dataclass
+import errno
 import hashlib
 import hmac
 import ipaddress
@@ -109,7 +110,7 @@ def account_id_b64(account_id: str) -> str:
             return account_id  # schon im Remote-Play-Format
     except ValueError:
         pass
-    raise ValueError("ungültige PSN-Konto-ID")
+    raise ValueError("invalid PSN account ID")
 
 
 # --- DDP (Status, Aufwecken) -------------------------------------------------------------------------------
@@ -303,11 +304,11 @@ def build_registration(account_b64: str, pin: str, nonce: bytes) -> tuple[Sessio
 def parse_registration(cipher: SessionCipher, response: bytes) -> Registration:
     parts = response.split(b"\r\n")
     if not parts or b"200 OK" not in parts[0]:
-        raise PS5AuthError(f"Kopplung abgelehnt: {parts[0][:60]!r}" if parts else "keine Antwort")
+        raise PS5AuthError(f"linking refused: {parts[0][:60]!r}" if parts else "no answer")
     body = cipher.decrypt(parts[-1]).decode(errors="replace")
     info = dict(line.split(": ", 1) for line in body.split("\r\n") if ": " in line)
     if "PS5-RegistKey" not in info or "RP-Key" not in info:
-        raise PS5Error("Kopplung: unvollständige Antwort")
+        raise PS5Error("linking: incomplete answer")
     return Registration(
         regist_key=info["PS5-RegistKey"],
         rp_key=info["RP-Key"],
@@ -328,7 +329,7 @@ class _RegistInitProtocol(asyncio.DatagramProtocol):
 async def async_register(host: str, account_id: str, pin: str, seconds: float = 5.0) -> Registration:
     """Mit PIN koppeln. Die PS5 muss gerade „Gerät verknüpfen“ anzeigen."""
     if (address := await _udp_address(host, RP_PORT)) is None:
-        raise PS5Error(f"{host} nicht gefunden")
+        raise PS5Error(f"{host} not found")
     loop = asyncio.get_running_loop()
     future: asyncio.Future[bytes] = loop.create_future()
     transport, _ = await loop.create_datagram_endpoint(lambda: _RegistInitProtocol(future), local_addr=("0.0.0.0", 0))
@@ -337,11 +338,11 @@ async def async_register(host: str, account_id: str, pin: str, seconds: float = 
         try:
             answer = await asyncio.wait_for(future, seconds)
         except TimeoutError as err:
-            raise PS5Error("PS5 ist nicht im Kopplungsmodus") from err
+            raise PS5Error("the PS5 is not in linking mode") from err
     finally:
         transport.close()
     if not answer.startswith(b"RES3"):
-        raise PS5Error("unerwartete Antwort auf die Kopplungsanfrage")
+        raise PS5Error("unexpected answer to the linking request")
 
     cipher, request = build_registration(account_id_b64(account_id), pin, os.urandom(16))
     try:
@@ -353,7 +354,7 @@ async def async_register(host: str, account_id: str, pin: str, seconds: float = 
         finally:
             writer.close()
     except (OSError, TimeoutError) as err:
-        raise PS5Error(f"Kopplung: {err}") from err
+        raise PS5Error(f"linking: {_reason(err)}") from err
     return parse_registration(cipher, response)
 
 
@@ -408,13 +409,13 @@ async def _read_head(reader: asyncio.StreamReader, seconds: float) -> tuple[int,
     try:
         raw = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), seconds)
     except asyncio.LimitOverrunError as err:
-        raise PS5Error("Antwort der PS5 unlesbar (Kopf zu lang)") from err
+        raise PS5Error("unreadable answer from the PS5 (header too long)") from err
     lines = raw.decode(errors="replace").split("\r\n")
     parts = lines[0].split(" ")
     try:
         status = int(parts[1]) if len(parts) > 1 else 0
     except ValueError as err:
-        raise PS5Error(f"Antwort der PS5 unlesbar ({lines[0]!r})") from err
+        raise PS5Error(f"unreadable answer from the PS5 ({lines[0]!r})") from err
     headers = {}
     for line in lines[1:]:
         if ": " in line:
@@ -429,9 +430,35 @@ def build_message(cipher: SessionCipher, msg_type: int, payload: bytes = b"") ->
     return struct.pack("!IHxx", len(payload), msg_type) + payload
 
 
+def _reason(err: Exception) -> str:
+    """Why a step failed, readable and without the console's address (asyncio puts it into connect errors)."""
+    if isinstance(err, TimeoutError) and not err.errno:
+        return "no answer in time"
+    if isinstance(err, asyncio.IncompleteReadError):
+        return "the PS5 closed the connection"
+    if isinstance(err, OSError) and err.errno:
+        return errno.errorcode.get(err.errno, str(err.errno))
+    return str(err) or type(err).__name__
+
+
+def _rejected(step: str, status: int, headers: dict[str, str]) -> PS5Error:
+    """The error for a refused session request. Only a refusal that names the link (or no reason) asks to link again.
+
+    80108bff ("other error") on the control connection is temporary: the same command works a little later.
+    """
+    reason = headers.get("rp-application-reason", "").lower()
+    if reason == RP_IN_USE:
+        return PS5BusyError(f"{step}: Remote Play is in use")
+    text = f"{step}: refused (HTTP {status} {reason})"
+    if reason in (RP_INVALID_PSN_ID, RP_REGIST_FAILED) or (status in (401, 403) and not reason):
+        return PS5AuthError(text)
+    return PS5Error(text)
+
+
 async def async_standby(host: str, regist_key: str, rp_key: str, seconds: float = 5.0) -> None:
     """Steuer-Sitzung öffnen, auf die Sitzungs-ID warten, Ruhemodus senden."""
     base = {"Host": f"{host}:{RP_PORT}", "User-Agent": USER_AGENT, "Content-Length": "0", "RP-Version": RP_VERSION}
+    step = "session request"  # named in the error: which part of the exchange failed
     try:
         # 1. Init: liefert die Nonce
         reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT, family=socket.AF_INET), seconds)
@@ -444,47 +471,49 @@ async def async_standby(host: str, regist_key: str, rp_key: str, seconds: float 
         finally:
             writer.close()
         if status != 200 or "rp-nonce" not in headers:
-            reason = headers.get("rp-application-reason", "").lower()
-            if reason == RP_IN_USE:
-                raise PS5BusyError("Remote Play gerade belegt")
-            if reason in (RP_INVALID_PSN_ID, RP_REGIST_FAILED) or (status in (401, 403) and not reason):
-                raise PS5AuthError(f"Sitzung abgelehnt (HTTP {status} {reason})")
-            raise PS5Error(f"Sitzung abgelehnt (HTTP {status} {reason})")
+            raise _rejected(step, status, headers)
+        _LOGGER.debug("Rest mode: session request accepted")
         nonce = b64decode(headers["rp-nonce"])
         cipher = SessionCipher(rp_aes_key(nonce, bytes.fromhex(rp_key)), rp_nonce(nonce))
 
         # 2. Steuer-Sitzung: dieselbe TCP-Verbindung trägt danach die Nachrichten
+        step = "control connection"
         reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT, family=socket.AF_INET), seconds)
         try:
             writer.write(_http_get("/sie/ps5/rp/sess/ctrl", session_headers(host, regist_key, cipher)))
             await writer.drain()
             status, headers = await _read_head(reader, seconds)
             if status != 200 or "rp-server-type" not in headers:
-                raise PS5AuthError(f"Steuer-Sitzung abgelehnt (HTTP {status})")
+                raise _rejected(step, status, headers)
+            _LOGGER.debug("Rest mode: control connection accepted")
             cipher.decrypt(b64decode(headers["rp-server-type"]))
 
+            step = "waiting for the session ID"
             deadline = asyncio.get_running_loop().time() + seconds
             while True:
                 remaining = deadline - asyncio.get_running_loop().time()
                 if remaining <= 0:
-                    raise PS5Error("keine Sitzungs-ID von der PS5")
+                    raise TimeoutError
                 head = await asyncio.wait_for(reader.readexactly(8), remaining)
                 length, msg_type = struct.unpack("!IH", head[:6])
                 payload = await asyncio.wait_for(reader.readexactly(length), remaining) if length else b""
+                _LOGGER.debug("Rest mode: message 0x%02x, %s bytes", msg_type, length)
                 if payload:
                     cipher.decrypt(payload)
                 if msg_type == MSG_HEARTBEAT_REQUEST:
                     writer.write(build_message(cipher, MSG_HEARTBEAT_RESPONSE, HEARTBEAT_RESPONSE))
                 elif msg_type == MSG_SESSION_ID:
                     break
+            step = "sending the rest mode command"
             writer.write(build_message(cipher, MSG_STANDBY))
             await writer.drain()
             # Die PS5 beendet die Verbindung, sobald sie in den Ruhemodus geht
             try:
                 await asyncio.wait_for(reader.read(), seconds)
+                _LOGGER.debug("Rest mode: command sent, the PS5 ended the session")
             except TimeoutError:
-                _LOGGER.debug("PS5 hat die Sitzung nach dem Ruhemodus-Befehl nicht beendet")
+                _LOGGER.debug("Rest mode: command sent, but the PS5 did not end the session")
         finally:
             writer.close()
     except (OSError, asyncio.IncompleteReadError, TimeoutError) as err:
-        raise PS5Error(f"Ruhemodus: {err}") from err
+        raise PS5Error(f"{step}: {_reason(err)}") from err

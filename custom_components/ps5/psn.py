@@ -132,7 +132,7 @@ async def async_token_from_npsso(session: aiohttp.ClientSession, npsso: str) -> 
     except (TimeoutError, aiohttp.ClientError, KeyError, ValueError) as err:
         raise PSNError(str(err)) from err
     if "access_token" not in token:
-        raise PSNError("keine Token-Antwort")
+        raise PSNError("no token in the answer")
     return token
 
 
@@ -148,7 +148,7 @@ async def async_account_id_for_token(session: aiohttp.ClientSession, access_toke
         raise PSNError(str(err)) from err
     account_id = str(account.get("accountId", ""))
     if not account_id.isdigit():
-        raise PSNError("keine Konto-ID in der Antwort")
+        raise PSNError("no account ID in the answer")
     return account_id
 
 

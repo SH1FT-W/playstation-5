@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from base64 import b64decode, b64encode
 import os
+import socket
 import struct
 
 from custom_components.ps5 import protocol as P
@@ -21,6 +22,8 @@ class FakePS5:
         self.app: tuple[str, str] | None = None
         self.linking = True
         self.busy = False
+        # Failure of the control session: <init|ctrl>-<reset|hang|close|reason code>
+        self.fault = ""
         self.woken_with: str | None = None
         self.standby_received = False
         self.ddp_port = 0
@@ -81,6 +84,10 @@ class FakePS5:
         try:
             head = await reader.readuntil(b"\r\n\r\n")
             first = head.split(b"\r\n", 1)[0]
+            where, _, fault = self.fault.partition("-")
+            if fault and first.startswith(b"GET /sie/ps5/rp/sess/" + where.encode()):
+                await self._fail(fault, reader, writer)
+                return
             if first.startswith(b"POST /sie/ps5/rp/sess/rgst"):
                 await self._register(head, reader, writer)
             elif first.startswith(b"GET /sie/ps5/rp/sess/init"):
@@ -101,6 +108,22 @@ class FakePS5:
             pass
         finally:
             writer.close()
+
+    async def _fail(self, fault: str, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        if fault == "reset":
+            self.reset(writer)
+        elif fault == "hang":
+            await reader.read()  # until the client gives up
+        elif fault != "close":
+            writer.write(f"HTTP/1.1 403 Forbidden\r\nRP-Application-Reason: {fault}\r\n\r\n".encode())
+            await writer.drain()
+
+    @staticmethod
+    def reset(writer: asyncio.StreamWriter) -> None:
+        """End the connection with a TCP reset instead of closing it."""
+        sock = writer.get_extra_info("socket")
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        writer.transport.abort()
 
     async def _register(self, head: bytes, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         length = int(next(line for line in head.split(b"\r\n") if line.startswith(b"Content-Length")).split(b": ")[1])

@@ -72,7 +72,7 @@ async def test_standby_unknown_key(ps5: FakePS5) -> None:
 
 def test_account_id() -> None:
     assert P.account_id_b64("1234567890123456789") == P.account_id_b64(P.account_id_b64("1234567890123456789"))
-    with pytest.raises(ValueError, match="Konto-ID"):
+    with pytest.raises(ValueError, match="account ID"):
         P.account_id_b64("keine-id")
 
 
@@ -92,11 +92,11 @@ async def test_read_head_rejects_garbage() -> None:
     """Kein HTTP (Statuscode keine Zahl) oder endloser Kopf → PS5Error statt ValueError/LimitOverrunError."""
     reader = asyncio.StreamReader()
     reader.feed_data(b"HTTP/1.1 abc Unsinn\r\n\r\n")
-    with pytest.raises(P.PS5Error, match="unlesbar"):
+    with pytest.raises(P.PS5Error, match="unreadable"):
         await P._read_head(reader, 1)
     reader = asyncio.StreamReader(limit=32)
     reader.feed_data(b"x" * 100)
-    with pytest.raises(P.PS5Error, match="zu lang"):
+    with pytest.raises(P.PS5Error, match="too long"):
         await P._read_head(reader, 1)
     reader = asyncio.StreamReader()
     reader.feed_data(b"HTTP/1.1 200 Ok\r\nRP-Nonce: abc\r\n\r\n")
@@ -160,3 +160,38 @@ async def test_unknown_host_name_is_no_answer(monkeypatch: pytest.MonkeyPatch) -
     await P.async_wakeup("ps5.invalid", REGIST_KEY)  # nothing to wake, no exception
     with pytest.raises(P.PS5Error):
         await P.async_register("ps5.invalid", "1234567890123456789", PIN, seconds=0.2)
+
+
+@pytest.mark.parametrize(
+    ("fault", "message"),
+    [
+        ("init-reset", "session request: ECONNRESET"),
+        ("init-hang", "session request: no answer in time"),
+        ("ctrl-reset", "control connection: ECONNRESET"),
+        ("ctrl-hang", "control connection: no answer in time"),
+        ("ctrl-close", "control connection: the PS5 closed the connection"),
+        ("ctrl-80108bff", "control connection: refused (HTTP 403 80108bff)"),
+    ],
+)
+async def test_standby_error_names_the_step(ps5: FakePS5, fault: str, message: str) -> None:
+    """#6: a failed rest mode command says at which step and why, and none of these asks to link again."""
+    ps5.on, ps5.fault = True, fault
+    with pytest.raises(P.PS5Error) as err:
+        await P.async_standby("127.0.0.1", REGIST_KEY, RP_KEY, seconds=0.2)
+    assert str(err.value) == message
+    assert not isinstance(err.value, P.PS5AuthError)
+    assert ps5.on
+
+
+async def test_standby_unreachable_does_not_name_the_address(monkeypatch: pytest.MonkeyPatch) -> None:
+    """asyncio writes the address into connect errors: it must not end up in logs people post."""
+    monkeypatch.setattr(P, "RP_PORT", 9)
+    with pytest.raises(P.PS5Error) as err:
+        await P.async_standby("127.0.0.1", REGIST_KEY, RP_KEY, seconds=0.5)
+    assert str(err.value) == "session request: ECONNREFUSED"
+
+
+async def test_control_busy_is_not_auth(ps5: FakePS5) -> None:
+    ps5.fault = "ctrl-80108b10"
+    with pytest.raises(P.PS5BusyError):
+        await P.async_standby("127.0.0.1", REGIST_KEY, RP_KEY)

@@ -99,7 +99,7 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
                 self._expected = None
             elif time.monotonic() > until and not self.retrying:
                 # Solange die Ruhemodus-Wiederholung läuft, bleibt der Übergang; gewarnt wird erst danach
-                _LOGGER.warning("PS5 hat den Befehl nicht umgesetzt (erwartet %s, ist %s)", expected, actual)
+                _LOGGER.warning("The PS5 did not carry out the command (expected %s, is %s)", expected, actual)
                 self._expected = None
             else:
                 return PS5Data(state=expected, status=status or self.last_status, transition=True)
@@ -163,7 +163,7 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
         except PS5Error as err:
             # Belegt oder Verbindung abgebrochen (z. B. kurz nach dem Aufwachen): im Hintergrund nochmal.
             # Eine noch laufende Kette wird abgebrochen, damit nie zwei parallel senden.
-            _LOGGER.info("Ruhemodus nicht angenommen (%s), neuer Versuch im Hintergrund", err)
+            _LOGGER.info("Rest mode not accepted (%s), trying again in the background", err)
             if self.retrying and self._retry_task is not None:
                 self._retry_task.cancel()
             self._retry_task = self.config_entry.async_create_background_task(
@@ -190,11 +190,11 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
                 await self._end_transition()
                 return
             except PS5Error as err:
-                _LOGGER.debug("Ruhemodus-Wiederholung: %s", err)
+                _LOGGER.debug("Rest mode, another try: %s", err)
                 continue
             self._expect(STATE_REST)
             return
-        _LOGGER.warning("PS5 hat den Ruhemodus-Befehl nach %s Versuchen nicht angenommen", len(RETRY_DELAYS) + 1)
+        _LOGGER.warning("The PS5 did not accept the rest mode command after %s attempts", len(RETRY_DELAYS) + 1)
         await self._end_transition()
 
     async def _end_transition(self) -> None:
