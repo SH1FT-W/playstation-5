@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 26.12.8 – 22.12.2026
+
 - **Fix:** Switching off also works on consoles that reset the connection right after the session request. Home Assistant
   now waits a moment before it opens the control connection and repeats it on a reset or no answer, and it sends rest
   mode even if the console names no session (user with a passcode, "was not turned off properly" dialog). Confirmed by
