@@ -14,6 +14,8 @@
 <meta property="og:image" content="https://sh1ft-w.github.io/playstation-5/images/readme-title-social.png">
 <link rel="icon" href="logo.png">
 <!-- Shared SH1FT-W design, version 2 (tokens, Archivo, navigation, light/dark, DE/EN, the lanes) -->
+<link rel="preload" as="font" type="font/woff2" href="https://sh1ft-w.github.io/theme/v2/fonts/archivo-latin-wdth-italic.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="https://sh1ft-w.github.io/theme/v2/fonts/archivo-latin-wdth-normal.woff2" crossorigin>
 <link rel="stylesheet" href="https://sh1ft-w.github.io/theme/v2/theme.css">
 <script src="https://sh1ft-w.github.io/theme/v2/theme.js"></script>
 <style>
@@ -281,7 +283,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
 
 <div class="navwrap">
   <nav class="nav" aria-label="Site">
-    <a class="brand" href="#top"><img src="logo.png" alt="">PlayStation 5</a>
+    <a class="brand" href="#top"><img src="logo.png" alt="" width="28" height="28">PlayStation 5</a>
     <div class="nav-links">
       <a href="#new"><span class="en">New</span><span class="de">Neu</span></a>
       <a href="#features"><span class="en">Features</span><span class="de">Funktionen</span></a>
@@ -316,7 +318,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
     </div>
     <div class="s-lanes" aria-hidden="true">
       <div class="s-lane"><div class="s-track"><b><span class="en">Local, no cloud</span><span class="de">Lokal, ohne Cloud</span></b></div></div>
-      <div class="s-lane"><div class="s-track"><b><span class="en">Wake and rest mode</span><span class="de">Aufwecken und Ruhemodus</span></b></div></div>
+      <div class="s-lane"><div class="s-track"><b><span class="en">Wake and rest mode</span><span class="de">Wecken, Ruhemodus</span></b></div></div>
       <div class="s-lane"><div class="s-track"><b><span class="en">In the Marketplace</span><span class="de">Im Marketplace</span></b></div></div>
     </div>
   </div>
@@ -346,7 +348,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
     </div>
     <div class="reveal">
       <table class="tbl ctl">
-        <thead><tr><th></th><th><span class="en">Local</span><span class="de">Lokal</span></th><th><span class="en">With PSN login</span><span class="de">Mit PSN-Anmeldung</span></th></tr></thead>
+        <thead><tr><th><span class="en">Function</span><span class="de">Funktion</span></th><th><span class="en">Local</span><span class="de">Lokal</span></th><th><span class="en">With PSN login</span><span class="de">Mit PSN-Anmeldung</span></th></tr></thead>
         <tbody>
           <tr><td><span class="en">On, rest mode or off, every 5 seconds</span><span class="de">An, Ruhemodus oder aus, alle 5 Sekunden</span></td><td>✓</td><td>✓</td></tr>
           <tr><td><span class="en">Wake up (about 5 seconds) and rest mode</span><span class="de">Aufwecken (etwa 5 Sekunden) und Ruhemodus</span></td><td>✓</td><td>✓</td></tr>
@@ -355,6 +357,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
           <tr><td><span class="en">Current game with cover</span><span class="de">Laufendes Spiel mit Cover</span></td><td></td><td>✓</td></tr>
           <tr><td><span class="en">Play time per game</span><span class="de">Spielzeit je Spiel</span></td><td></td><td>✓</td></tr>
           <tr><td><span class="en">Trophies, online status, PS Plus, avatar</span><span class="de">Trophäen, Online-Status, PS Plus, Avatar</span></td><td></td><td>✓</td></tr>
+          <tr><td><span class="en">More PSN profiles (family, friends via Remote Play)</span><span class="de">Weitere PSN-Profile (Familie, Freunde per Remote Play)</span></td><td></td><td>✓</td></tr>
         </tbody>
       </table>
     </div>
@@ -382,7 +385,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
         <div><span><i class="silv"></i><span class="en">Silver</span><span class="de">Silber</span></span><b>118</b></div>
         <div><span><i class="bron"></i>Bronze</span><b>506</b></div>
       </div>
-      <div class="prof-foot"><span>PlayStation Plus <b><span class="en">Active</span><span class="de">Aktiv</span></b></span><span><span class="en">Login expires in</span><span class="de">Anmeldung läuft ab in</span> <b><span class="en">52 days</span><span class="de">52 Tagen</span></b></span></div>
+      <div class="prof-foot"><span>PlayStation Plus <b><span class="en">Active</span><span class="de">Aktiv</span></b></span><span><span class="en">Login expires in</span><span class="de">Anmeldung läuft ab in</span> <b><span class="en">8 days</span><span class="de">8 Tagen</span></b></span></div>
     </div>
   </div>
 </section>
@@ -402,10 +405,10 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
           <tr><td><span class="en">Media player</span><span class="de">Mediaplayer</span></td><td><code>media_player.playstation_5</code></td><td><span class="en">Playing (with game) / on / off, switch on and off</span><span class="de">Spielt (mit Spiel) / an / aus, ein- und ausschalten</span></td></tr>
           <tr><td><span class="en">Switch</span><span class="de">Schalter</span></td><td><code>power</code></td><td><span class="en">On = running, off = rest mode</span><span class="de">An = läuft, aus = Ruhemodus</span></td></tr>
           <tr><td>Sensor</td><td><code>status</code></td><td><span class="en">On, rest mode or off; attribute <code>changing</code> during a command</span><span class="de">An, Ruhemodus oder aus; Attribut <code>changing</code> während eines Befehls</span></td></tr>
-          <tr><td>Sensor</td><td><code>game</code></td><td><span class="en">Current game, attribute <code>title_id</code></span><span class="de">Laufendes Spiel, Attribut <code>title_id</code></span></td></tr>
           <tr><td>Sensor</td><td><code>play_time_today</code> <code>play_time_this_week</code></td><td><span class="en">Minutes the console was on, from midnight / Monday; attribute <code>games</code></span><span class="de">Minuten, die die Konsole an war, ab Mitternacht / Montag; Attribut <code>games</code></span></td></tr>
           <tr><td>Update</td><td><code>system_software</code></td><td><span class="en">Installed against Sony's latest version</span><span class="de">Installiert gegen Sonys neueste Version</span></td></tr>
           <tr class="grp"><td colspan="3"><span class="en">Optional PSN cloud</span><span class="de">Optionale PSN-Cloud</span></td></tr>
+          <tr><td>Sensor</td><td><code>game</code></td><td><span class="en">Current game, attribute <code>title_id</code></span><span class="de">Laufendes Spiel, Attribut <code>title_id</code></span></td></tr>
           <tr><td>Sensor</td><td><code>online_status</code> <code>last_online</code> <code>online_id</code></td><td></td></tr>
           <tr><td>Sensor</td><td><code>trophy_level</code> <code>trophy_level_progress</code> <code>platinum_trophies</code> … <code>bronze_trophies</code></td><td></td></tr>
           <tr><td>Sensor</td><td><code>play_time_in_game_today</code></td><td><span class="en">Minutes with a game running, per game in <code>games</code></span><span class="de">Minuten mit laufendem Spiel, je Spiel in <code>games</code></span></td></tr>
@@ -447,10 +450,10 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
         <ol class="steps">
           <li class="en"><b>Marketplace</b>, search for PlayStation 5, Download, restart Home Assistant.</li>
           <li class="en"><b>Add the console.</b> It usually shows up under Settings, Devices &amp; services, Discovered. Otherwise add the PlayStation 5 integration and pick it or enter its IP address or host name. Best give it a fixed IP address in your router (DHCP reservation).</li>
-          <li class="en"><b>Pair it.</b> On the PS5 open Settings, System, Remote Play, Link Device, and enter the PIN. For the PSN account ID enter the number, or paste an NPSSO token instead.</li>
+          <li class="en"><b>Pair it.</b> On the PS5 switch on <b>Enable Remote Play</b> first, then open Settings, System, Remote Play, Link Device, and enter the PIN. For the PSN account ID enter the number, or paste an NPSSO token instead: sign in at playstation.com, open <a href="https://ca.account.sony.com/api/v1/ssocookie">this Sony page</a> and copy the value after <code>npsso</code>.</li>
           <li class="de"><b>Marketplace</b>, nach PlayStation 5 suchen, Herunterladen, Home Assistant neu starten.</li>
           <li class="de"><b>Füge die Konsole hinzu.</b> Sie erscheint meist unter Einstellungen, Geräte &amp; Dienste, Entdeckt. Sonst die Integration PlayStation 5 hinzufügen und sie auswählen oder die IP-Adresse oder den Hostnamen eingeben. Am besten bekommt sie im Router eine feste IP-Adresse (DHCP-Reservierung).</li>
-          <li class="de"><b>Koppeln.</b> An der PS5 Einstellungen, System, Remote Play, Gerät verknüpfen öffnen und die PIN eingeben. Für die PSN-Konto-ID die Zahl eintragen oder stattdessen ein NPSSO-Token einfügen.</li>
+          <li class="de"><b>Koppeln.</b> An der PS5 zuerst <b>Remote Play aktivieren</b>, dann Einstellungen, System, Remote Play, Gerät verknüpfen öffnen und die PIN eingeben. Für die PSN-Konto-ID die Zahl eintragen oder stattdessen ein NPSSO-Token einfügen: bei playstation.com anmelden, <a href="https://ca.account.sony.com/api/v1/ssocookie">diese Seite von Sony</a> öffnen und den Wert hinter <code>npsso</code> kopieren.</li>
         </ol>
         <a class="btn" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=SH1FT-W&amp;repository=playstation-5&amp;category=integration"><span class="en">Open in the Marketplace</span><span class="de">Im Marketplace öffnen</span></a>
         <p class="note"><span class="en">New IP address later? Three dots, Reconfigure.</span><span class="de">Später eine neue IP-Adresse? Drei Punkte, Neu konfigurieren.</span></p>
@@ -490,8 +493,8 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
       <h2><span class="en">What the console<br>does its own way.</span><span class="de">Was die Konsole<br>auf ihre Art macht.</span></h2>
     </div>
     <div class="faq reveal">
-      <details open><summary><span class="en">Why does wake-up not work?</span><span class="de">Warum klappt das Aufwecken nicht?</span></summary><p><span class="en">The PS5 can only be woken from rest mode, not when it is fully off. In its power saving settings, "Stay connected to the internet" and "Enable turning on PS5 from network" have to be on.</span><span class="de">Die PS5 lässt sich nur aus dem Ruhemodus wecken, nicht aus „komplett aus“. In den Energiespar-Einstellungen müssen „Mit dem Internet verbunden bleiben“ und „Einschalten der PS5 über das Netzwerk aktivieren“ an sein.</span></p></details>
-      <details><summary><span class="en">Why does rest mode sometimes take a while?</span><span class="de">Warum dauert der Ruhemodus manchmal?</span></summary><p><span class="en">Shortly after waking up the PS5 reports "Remote Play busy" for about a minute. Home Assistant shows "off" right away and retries in the background after 20, 40, 60 and 90 seconds.</span><span class="de">Kurz nach dem Aufwachen meldet die PS5 etwa eine Minute „Remote Play belegt“. Home Assistant zeigt sofort „aus“ und wiederholt im Hintergrund nach 20, 40, 60 und 90 Sekunden.</span></p></details>
+      <details open><summary><span class="en">Why does wake-up not work?</span><span class="de">Warum klappt das Aufwecken nicht?</span></summary><p><span class="en">Over the network the PS5 can only be woken from rest mode. When it is fully off, a wake entity can start it (a button or script, under Configure). In its power saving settings, "Stay connected to the internet" and "Enable turning on PS5 from network" have to be on.</span><span class="de">Über das Netzwerk lässt sich die PS5 nur aus dem Ruhemodus wecken. Ganz ausgeschaltet startet sie über eine Weck-Entität (Taste oder Skript, unter Konfigurieren). In den Energiespar-Einstellungen müssen „Mit dem Internet verbunden bleiben“ und „Einschalten der PS5 über das Netzwerk aktivieren“ an sein.</span></p></details>
+      <details><summary><span class="en">Why does rest mode sometimes take a while?</span><span class="de">Warum dauert der Ruhemodus manchmal?</span></summary><p><span class="en">Shortly after waking up the PS5 reports "Remote Play busy" for about a minute. Home Assistant retries in the background for about four minutes. The switch stays on and the status sensor shows <code>changing</code> until the console accepts.</span><span class="de">Kurz nach dem Aufwachen meldet die PS5 etwa eine Minute „Remote Play belegt“. Home Assistant wiederholt es im Hintergrund etwa vier Minuten lang. Der Schalter bleibt an, und der Statussensor zeigt <code>changing</code>, bis die Konsole annimmt.</span></p></details>
       <details><summary><span class="en">Why are the entities never unavailable?</span><span class="de">Warum sind die Entitäten nie nicht verfügbar?</span></summary><p><span class="en">A console that does not answer is fully off or not on the network, so it counts as off, not as an error. Only the cloud entities are unavailable without a connection to Sony.</span><span class="de">Eine Konsole, die nicht antwortet, ist komplett aus oder nicht im Netz, also gilt sie als aus, nicht als Fehler. Nur die Cloud-Entitäten sind ohne Verbindung zu Sony nicht verfügbar.</span></p></details>
       <details><summary><span class="en">Can it install system updates or start games?</span><span class="de">Kann sie Updates installieren oder Spiele starten?</span></summary><p><span class="en">No. The PS5 installs updates itself in rest mode ("Install automatically" in its settings). Starting games or sending buttons would need a full Remote Play session.</span><span class="de">Nein. Die PS5 installiert Updates im Ruhemodus selbst („Automatisch installieren“ in ihren Einstellungen). Spiele starten oder Tasten senden bräuchte eine volle Remote-Play-Sitzung.</span></p></details>
       <details><summary><span class="en">Switching off says the pairing is unknown.</span><span class="de">Ausschalten meldet, die Kopplung sei unbekannt.</span></summary><p><span class="en">The device was removed on the PS5 under Remote Play. Home Assistant asks for a new PIN.</span><span class="de">Das Gerät wurde an der PS5 unter Remote Play entfernt. Home Assistant fragt nach einer neuen PIN.</span></p></details>
@@ -514,7 +517,7 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
 
 <footer>
   <div class="wrap">
-    <span class="brand"><img src="logo.png" alt="">PlayStation 5</span>
+    <span class="brand"><img src="logo.png" alt="" width="28" height="28">PlayStation 5</span>
     <nav>
       <a href="https://github.com/SH1FT-W/playstation-5#readme">README</a>
       <a href="https://github.com/SH1FT-W/playstation-5/blob/main/CHANGELOG.md">Changelog</a>
@@ -545,10 +548,11 @@ h1 em, h2 em { color: inherit !important; font-style: inherit; }
   // Versionszeile: manifest.json aus dem Repo, sonst das letzte GitHub-Release; der Text oben ist der Fallback.
   (function () {
     var el = document.getElementById('ps5-version');
-    function show(v) { if (v && el) el.textContent = 'Version ' + v; }
+    // Only stable versions: main can carry a beta (26.12.8b1) that the Marketplace does not offer by default.
+    function show(v) { if (/^\d+\.\d+\.\d+$/.test(v || '') && el) el.textContent = 'Version ' + v; }
     fetch('https://raw.githubusercontent.com/SH1FT-W/playstation-5/main/custom_components/ps5/manifest.json', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { if (j && j.version) show(String(j.version)); else throw 0; })
+      .then(function (j) { if (j && /^\d+\.\d+\.\d+$/.test(j.version)) show(String(j.version)); else throw 0; })
       .catch(function () {
         fetch('https://api.github.com/repos/SH1FT-W/playstation-5/releases/latest')
           .then(function (r) { return r.ok ? r.json() : null; })

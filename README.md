@@ -169,7 +169,7 @@ actions:
 - **"The PS5 is not waiting for a link".** Keep **Link Device** open on the PS5 until Home Assistant is done.
 - **Switching off asks for a new PIN.** The device was removed on the PS5 under Remote Play. Pair again.
 - **Rest mode does nothing.** Turn on debug logging for the integration (**Settings > Devices & services > PlayStation 5 > three dots > Enable debug logging**), switch the console off and wait five minutes. The log then names the step the console refused.
-- **Wake-up does nothing.** Check the three rest mode switches under [Get started](#get-started).
+- **Wake-up does nothing.** Check the three switches under [Get started](#get-started).
 - **Cloud entities unavailable.** Sony is not reachable or the login was rejected. Look at **Settings > Repairs**.
 - **A profile's values unavailable.** Sony hides them: check friendship and privacy settings under [More PSN profiles](#profiles). The log names the hidden part.
 - **Debug log:**
