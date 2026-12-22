@@ -43,6 +43,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: PS5Conf
         "wake_entity": bool(entry.options.get(CONF_WAKE_ENTITY)),
         "state": data.state if data else None,
         "transition": data.transition if data else None,
+        "last_rest_mode_attempt": coordinator.last_rest_mode,
         "status": async_redact_data(asdict(data.status), TO_REDACT) if data and data.status else None,
         "profiles": _profiles(coordinator.psn.data if coordinator.psn else None, entry),
     }

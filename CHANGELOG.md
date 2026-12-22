@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Fix:** The power switch no longer shows "off" while the console is still on because it did not accept rest mode.
+  Home Assistant keeps trying as before (up to five attempts), but the switch and the media player now stay "on" and
+  the status sensor shows `changing` until the console accepts. Before, they showed "off" for up to four minutes, so
+  pressing the switch again meant "on" and ended the attempts. Refs #6
+- **Fix:** A console that accepts rest mode but stays on gets the command again. Before, it was sent only once.
+- **Fix:** Attempts still pending end as soon as the console is in rest mode. Before, a console put to rest with the
+  controller and woken again within that time could be put to rest once more.
+- Diagnostics contain the result of the last rest mode attempt. Refs #6
 - **Fix:** When the console temporarily refuses the control session for rest mode (reason `80108bff`), Home Assistant
   tries again. Before, it asked to link the PS5 again although the link was fine. Refs #6
 - Rest mode errors in the log name the step that failed and the reason ("control connection: ECONNRESET" instead of

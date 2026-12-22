@@ -34,7 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 type PS5ConfigEntry = ConfigEntry[PS5Coordinator]
 
 # Ruhemodus nach einem Fehlschlag erneut versuchen (Sekunden zwischen den Versuchen)
-RETRY_DELAYS = (20, 40, 60, 90)
+RETRY_DELAYS: tuple[float, ...] = (20, 40, 60, 90)
 
 # Wake entity (#4): the action that presses or starts it, by domain
 WAKE_SERVICES = {"button": "press", "input_button": "press", "script": "turn_on"}
@@ -73,6 +73,10 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
         # Zuletzt wirklich gemessener Zustand (ohne Übergang), für die Ruhemodus-Wiederholung
         self.last_actual: str | None = None
         self._retry_task: asyncio.Task[None] | None = None
+        # Pauses before the attempts still left for the current rest mode command
+        self._retry_delays: list[float] = []
+        # Result of the last rest mode attempt, for the diagnostics
+        self.last_rest_mode: str | None = None
         # Optionaler Cloud-Teil (Spiel, Trophäen …), None = nicht eingerichtet
         self.psn: PSNCoordinator | None = None
         # Play time today / this week, set up in async_setup_entry
@@ -93,22 +97,44 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
             self.last_status = status
         actual = STATE_OFF if status is None else STATE_ON if status.on else STATE_REST
         self.last_actual = actual
+        if actual == STATE_REST:
+            # Resting now (also from the controller): a pending attempt must not send it to sleep again later
+            self._stop_retry()
         if self._expected is not None:
             expected, until = self._expected
             if actual == expected or (expected == STATE_REST and actual == STATE_OFF):
                 self._expected = None
-            elif time.monotonic() > until and not self.retrying:
-                # Solange die Ruhemodus-Wiederholung läuft, bleibt der Übergang; gewarnt wird erst danach
-                _LOGGER.warning("The PS5 did not carry out the command (expected %s, is %s)", expected, actual)
+                if expected == STATE_REST:
+                    self._stop_retry()
+            elif time.monotonic() > until:
                 self._expected = None
+                if expected == STATE_REST and self._retry_delays:
+                    _LOGGER.info("The PS5 took the rest mode command but stayed on, trying again")
+                    self.last_rest_mode = "accepted, but the PS5 stayed on"
+                    self._retry_delays[0] = 0  # it had the whole transition time already
+                    self._start_retry()
+                else:
+                    _LOGGER.warning("The PS5 did not carry out the command (expected %s, is %s)", expected, actual)
             else:
                 return PS5Data(state=expected, status=status or self.last_status, transition=True)
-        return PS5Data(state=actual, status=status)
+        # Rest mode not accepted yet: the console is on and Home Assistant says so, but it is still trying
+        return PS5Data(state=actual, status=status, transition=self.retrying)
 
     @property
     def retrying(self) -> bool:
         """Läuft gerade eine Ruhemodus-Wiederholungskette im Hintergrund?"""
         return self._retry_task is not None and not self._retry_task.done()
+
+    def _start_retry(self) -> None:
+        self._retry_task = self.config_entry.async_create_background_task(
+            self.hass, self._standby_retry(), f"{DOMAIN}_standby_retry"
+        )
+
+    def _stop_retry(self) -> None:
+        self._retry_delays = []
+        if self._retry_task is not None:
+            self._retry_task.cancel()
+            self._retry_task = None
 
     def _expect(self, state: str, seconds: float | None = None) -> None:
         self._expected = (state, time.monotonic() + (TRANSITION_SECONDS if seconds is None else seconds))
@@ -117,10 +143,11 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
 
     async def async_turn_on(self) -> None:
         # "On" wins over a pending rest mode retry, otherwise its next attempt would put the console to sleep again
-        if self._retry_task is not None:
-            self._retry_task.cancel()
-            self._retry_task = None
+        retrying = self.retrying
+        self._stop_retry()
         if self.data and self.data.is_on:
+            if retrying:
+                self.async_set_updated_data(PS5Data(state=STATE_ON, status=self.data.status))
             return
         # Fully off (#4): the console does not answer and the network wake-up cannot reach it. With a wake entity
         # set in the options, that entity wakes it instead (for example over Bluetooth). Asked afresh, the last
@@ -154,50 +181,69 @@ class PS5Coordinator(DataUpdateCoordinator[PS5Data]):
     async def async_turn_off(self) -> None:
         if self.data and not self.data.is_on:
             return
+        # A chain still running from an earlier "off" ends here, so that two never send in parallel
+        self._stop_retry()
+        self._retry_delays = list(RETRY_DELAYS)
         try:
-            await self._standby()
+            accepted = await self._standby()
         except PS5AuthError as err:
             # Kopplung in der PS5 gelöscht → neu koppeln lassen
+            self._stop_retry()
             self.config_entry.async_start_reauth(self.hass)
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="not_linked") from err
-        except PS5Error as err:
+        if not accepted:
             # Belegt oder Verbindung abgebrochen (z. B. kurz nach dem Aufwachen): im Hintergrund nochmal.
-            # Eine noch laufende Kette wird abgebrochen, damit nie zwei parallel senden.
-            _LOGGER.info("Rest mode not accepted (%s), trying again in the background", err)
-            if self.retrying and self._retry_task is not None:
-                self._retry_task.cancel()
-            self._retry_task = self.config_entry.async_create_background_task(
-                self.hass, self._standby_retry(), f"{DOMAIN}_standby_retry"
-            )
-        self._expect(STATE_REST)
+            self._start_retry()
+            self._show_still_on()
 
-    async def _standby(self) -> None:
+    async def _standby(self) -> bool:
+        """Send the rest mode command once. True: the console took it, rest mode is shown and expected from now on."""
         data = self.config_entry.data
-        await async_standby(self.host, data[CONF_REGIST_KEY], data[CONF_RP_KEY])
+        try:
+            await async_standby(self.host, data[CONF_REGIST_KEY], data[CONF_RP_KEY])
+        except PS5Error as err:
+            self.last_rest_mode = str(err)
+            if isinstance(err, PS5AuthError):
+                raise
+            _LOGGER.info("Rest mode not accepted (%s), attempts left: %s", err, len(self._retry_delays))
+            return False
+        self.last_rest_mode = "accepted"
+        self._expect(STATE_REST)
+        return True
+
+    def _show_still_on(self) -> None:
+        """A failed attempt left the console on: show that instead of a rest mode that is not there.
+
+        With "off" shown, the next press on the switch would mean "on" and end the retries (#6).
+        """
+        self._expected = None
+        status = self.data.status if self.data else self.last_status
+        self.async_set_updated_data(PS5Data(state=STATE_ON, status=status, transition=True))
 
     async def _standby_retry(self) -> None:
-        for delay in RETRY_DELAYS:
-            await asyncio.sleep(delay)
+        while self._retry_delays:
+            await asyncio.sleep(self._retry_delays.pop(0))
             if self.last_actual is not None and self.last_actual != STATE_ON:
                 # Inzwischen im Ruhemodus oder ganz aus (z. B. am Controller oder am Netzschalter): fertig.
                 # Nur last_status reichte nicht, denn bei „ganz aus“ antwortet die PS5 gar nicht mehr.
-                return
+                break
             try:
-                await self._standby()
+                if await self._standby():
+                    return  # if the console stays on nevertheless, the next poll after the transition continues
             except PS5AuthError:
                 self.config_entry.async_start_reauth(self.hass)
-                # The command failed for good: end the transition like after the last attempt
-                await self._end_transition()
-                return
-            except PS5Error as err:
-                _LOGGER.debug("Rest mode, another try: %s", err)
-                continue
-            self._expect(STATE_REST)
-            return
-        _LOGGER.warning("The PS5 did not accept the rest mode command after %s attempts", len(RETRY_DELAYS) + 1)
+                break
+        else:
+            _LOGGER.warning(
+                "The PS5 did not go to rest mode after %s attempts (last: %s)",
+                len(RETRY_DELAYS) + 1,
+                self.last_rest_mode,
+            )
         await self._end_transition()
 
     async def _end_transition(self) -> None:
         """Drop the expected state, from now on the console's real state counts again."""
         self._expected = None
+        self._retry_delays = []
+        self._retry_task = None  # done; the refresh must neither show it as running nor cancel it
         await self.async_request_refresh()

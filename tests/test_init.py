@@ -92,7 +92,8 @@ async def test_standby_transient_error_retries(
     await _refresh(hass, setup)
     console.standby_error = PS5Error("Connection lost")
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: SW}, blocking=True)
-    assert hass.states.get(SW).state == STATE_OFF  # zeigt den Zielzustand
+    assert hass.states.get(SW).state == STATE_ON  # the console is still on, and that is shown (#6)
+    assert hass.states.get(STATUS).attributes["changing"] is True
     await hass.async_block_till_done(wait_background_tasks=True)
     assert console.calls.count("standby") == 3  # 1 + 2 Wiederholungen, alle fehlgeschlagen
 
@@ -156,28 +157,80 @@ async def test_unload(hass: HomeAssistant, setup: MockConfigEntry) -> None:
     assert await hass.config_entries.async_unload(setup.entry_id)
 
 
-async def test_transition_lasts_while_retrying(
+async def test_real_state_while_retrying(
     hass: HomeAssistant, setup: MockConfigEntry, console: Console, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Die 45 s Übergang sind kürzer als die Wiederholungskette (210 s): solange sie läuft, bleibt „aus“ stehen."""
-    monkeypatch.setattr("custom_components.ps5.coordinator.TRANSITION_SECONDS", -1)
+    """#6: while rest mode is being retried the switch keeps showing the console as on (and changing).
+
+    It showed "off" for up to four minutes with the console on, so the next press meant "on".
+    """
     monkeypatch.setattr("custom_components.ps5.coordinator.RETRY_DELAYS", (0,))
     console.answer = status(True)
     await _refresh(hass, setup)
-    console.standby_error = PS5Error("belegt")
+    console.standby_error = PS5Error("busy")
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: SW}, blocking=True)
-    console.standby_gate = asyncio.Event()  # die Wiederholung bleibt im Senden hängen
+    console.standby_gate = asyncio.Event()  # the retry hangs while sending
     await asyncio.sleep(0)
     assert setup.runtime_data.retrying
-    await _refresh(hass, setup)  # Übergang abgelaufen, PS5 meldet weiter „an“
-    assert hass.states.get(SW).state == STATE_OFF
+    await _refresh(hass, setup)
+    assert hass.states.get(SW).state == STATE_ON
     assert hass.states.get(STATUS).attributes["changing"] is True
     console.standby_error = None
-    console.standby_gate.set()  # Wiederholung klappt
+    console.standby_gate.set()  # accepted now: rest mode is shown at once
     await hass.async_block_till_done(wait_background_tasks=True)
     assert console.calls == ["standby", "standby"]
+    assert hass.states.get(SW).state == STATE_OFF
     console.answer = status(False)
     await _refresh(hass, setup)
+    assert hass.states.get(STATUS).attributes["changing"] is False
+
+
+async def test_pressing_the_switch_again_keeps_turning_off(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console
+) -> None:
+    """#6: a second press before the first retry tries again at once, instead of turning on and ending the retries."""
+    console.answer = status(True)
+    await _refresh(hass, setup)
+    console.standby_error = PS5Error("control connection: ECONNRESET")
+    for _press in range(2):
+        await hass.services.async_call("switch", "toggle", {ATTR_ENTITY_ID: SW}, blocking=True)
+    assert console.calls == ["standby", "standby"]
+    assert setup.runtime_data.retrying
+
+
+async def test_accepted_but_still_on_is_sent_again(
+    hass: HomeAssistant, setup: MockConfigEntry, console: Console, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#6: the console takes the command and stays on: sent again after the transition, then given up."""
+    monkeypatch.setattr("custom_components.ps5.coordinator.TRANSITION_SECONDS", -1)
+    monkeypatch.setattr("custom_components.ps5.coordinator.RETRY_DELAYS", (90,))
+    console.answer = status(True)
+    await _refresh(hass, setup)
+    await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: SW}, blocking=True)
+    await _refresh(hass, setup)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert console.calls == ["standby", "standby"]  # at once, not after another 90 s
+    diagnostics = await async_get_config_entry_diagnostics(hass, setup)
+    assert diagnostics["last_rest_mode_attempt"] == "accepted"
+    await _refresh(hass, setup)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert console.calls == ["standby", "standby"]
+    assert hass.states.get(SW).state == STATE_ON
+    assert hass.states.get(STATUS).attributes["changing"] is False
+
+
+async def test_retry_ends_once_resting(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+    """Put to rest with the controller and woken again before the next attempt: it must not go to sleep again."""
+    console.answer = status(True)
+    await _refresh(hass, setup)
+    console.standby_error = PS5Error("busy")
+    await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: SW}, blocking=True)
+    console.answer = status(False)
+    await _refresh(hass, setup)
+    assert not setup.runtime_data.retrying
+    console.answer = status(True)
+    await _refresh(hass, setup)
+    assert hass.states.get(SW).state == STATE_ON
     assert hass.states.get(STATUS).attributes["changing"] is False
 
 
@@ -189,7 +242,7 @@ async def test_all_retries_fail_ends_transition(
     await _refresh(hass, setup)
     console.standby_error = PS5Error("belegt")
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: SW}, blocking=True)
-    assert hass.states.get(SW).state == STATE_OFF
+    assert hass.states.get(STATUS).attributes["changing"] is True
     await hass.async_block_till_done(wait_background_tasks=True)
     assert console.calls == ["standby", "standby"]
     # alle Versuche durch: der echte Zustand zählt wieder, ohne auf die 45 s zu warten
@@ -209,8 +262,6 @@ async def test_second_turn_off_replaces_retry_chain(
     coordinator = setup.runtime_data
     first = coordinator._retry_task
     assert first is not None and coordinator.retrying
-    # PS5 meldet sich weiter als „an“ und der Übergang ist (aus Sicht der Entität) vorbei
-    coordinator._expected = None
     await _refresh(hass, setup)
     assert hass.states.get(SW).state == STATE_ON
     await hass.services.async_call("switch", "turn_off", {ATTR_ENTITY_ID: SW}, blocking=True)
@@ -270,9 +321,10 @@ async def test_turn_on_cancels_retry_chain(
     console.standby_error = None  # the next retry would succeed and put the console to sleep
     await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: SW}, blocking=True)
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert console.calls == ["standby", "wakeup"]
+    assert console.calls == ["standby"]  # the console is on, there is nothing to wake
     assert not setup.runtime_data.retrying
     assert hass.states.get(SW).state == STATE_ON
+    assert hass.states.get(STATUS).attributes["changing"] is False
 
 
 WAKE = "input_button.wake_ps5"

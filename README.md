@@ -159,7 +159,7 @@ actions:
 ## Good to know
 
 - Wake-up over the network works from rest mode only, not when the console is fully off. If something else in Home Assistant can wake it from fully off, set it as the wake entity, see [Wake from fully off](#wake-from-fully-off).
-- If the PS5 refuses rest mode (it does for about a minute after waking up), Home Assistant retries in the background and keeps showing off.
+- If the PS5 refuses rest mode (it does for about a minute after waking up), Home Assistant retries in the background for about four minutes. The switch stays on and the status sensor shows `changing` until the console accepts.
 - No game launching or button presses. That would need a full Remote Play session.
 - System updates are installed by the PS5 itself in rest mode. The update entity only shows that one is there.
 
@@ -168,6 +168,7 @@ actions:
 
 - **"The PS5 is not waiting for a link".** Keep **Link Device** open on the PS5 until Home Assistant is done.
 - **Switching off asks for a new PIN.** The device was removed on the PS5 under Remote Play. Pair again.
+- **Rest mode does nothing.** Turn on debug logging for the integration (**Settings > Devices & services > PlayStation 5 > three dots > Enable debug logging**), switch the console off and wait five minutes. The log then names the step the console refused.
 - **Wake-up does nothing.** Check the three rest mode switches under [Get started](#get-started).
 - **Cloud entities unavailable.** Sony is not reachable or the login was rejected. Look at **Settings > Repairs**.
 - **A profile's values unavailable.** Sony hides them: check friendship and privacy settings under [More PSN profiles](#profiles). The log names the hidden part.
