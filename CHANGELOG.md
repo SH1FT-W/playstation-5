@@ -20,6 +20,12 @@
 - Rest mode errors in the log name the step that failed and the reason ("control connection: ECONNRESET" instead of
   "Ruhemodus: "), never the console's address, and all log messages are in English. The debug log also shows the steps
   of a rest mode command. Refs #6
+- **Fix:** After an error during setup the typed values stay in the form. A wrong PIN emptied the account ID and the
+  NPSSO token too, and a mistyped address was gone. Now only the PIN is asked again.
+- **Fix:** Adding the console again after the browser or app was closed at the PIN step (for example to fetch the NPSSO
+  token) ended with "already in progress" until Home Assistant restarted. The same happened when the console was also
+  discovered. Now setup simply starts over.
+- Setup says to switch on "Enable Remote Play" on the PS5 before linking.
 
 ## 26.12.7 – 20.12.2026
 

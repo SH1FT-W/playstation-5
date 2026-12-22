@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.config_entries import (
+    SOURCE_USER,
     ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
@@ -142,7 +143,9 @@ class PSNProfileFlow(ConfigSubentryFlow):
         default = subentry.data.get(CONF_ONLINE_ID, subentry.title) if subentry else vol.UNDEFINED
         return self.async_show_form(
             step_id=step_id,
-            data_schema=vol.Schema({vol.Required(CONF_ONLINE_ID, default=default): str}),
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_ONLINE_ID, default=default): str}), user_input
+            ),
             description_placeholders={"name": entry.title},
             errors=errors,
         )
@@ -180,7 +183,9 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
         status = await async_get_status(host)
         if status is None:
             return "cannot_connect"
-        await self.async_set_unique_id(format_mac(status.mac))
+        # By hand it also works while another dialog for this console is open: discovered, or the browser was closed at
+        # the PIN step to fetch the NPSSO token. Home Assistant ends the others once the console is added.
+        await self.async_set_unique_id(format_mac(status.mac), raise_on_progress=self.source != SOURCE_USER)
         self._abort_if_unique_id_configured(updates={CONF_HOST: host}, reload_on_update=False)
         self._host, self._status = host, status
         self.context["title_placeholders"] = {"name": status.host_name}
@@ -213,8 +218,10 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
             if hosts
             else str
         )
+        schema = vol.Schema({vol.Required(CONF_HOST, default=default): field})
+        # After an error the address stays, so a typo can be corrected
         return self.async_show_form(
-            step_id="user", data_schema=vol.Schema({vol.Required(CONF_HOST, default=default): field}), errors=errors
+            step_id="user", data_schema=self.add_suggested_values_to_schema(schema, user_input), errors=errors
         )
 
     async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
@@ -288,9 +295,12 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
         if self.source != "reauth":
             fields[vol.Optional(CONF_PSN_CLOUD, default=True)] = bool
         fields[vol.Required(CONF_PIN)] = _PIN
+        # After an error only the PIN is asked again: the console shows a new one, the ID and the long token stay.
+        # Empty fields are left out, so an ID looked up with the token is filled in.
+        typed = {key: value for key, value in (user_input or {}).items() if key != CONF_PIN and value not in (None, "")}
         return self.async_show_form(
             step_id="link",
-            data_schema=vol.Schema(fields),
+            data_schema=self.add_suggested_values_to_schema(vol.Schema(fields), typed),
             description_placeholders={
                 "name": self._status.host_name if self._status else "PS5",
                 "sso_url": SSO_URL,
@@ -321,6 +331,8 @@ class PS5ConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_update_and_abort(entry, data={**entry.data, CONF_HOST: host})
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=vol.Schema({vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}),
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str}), user_input
+            ),
             errors=errors,
         )

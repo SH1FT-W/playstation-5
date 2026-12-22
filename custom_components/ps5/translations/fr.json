@@ -14,7 +14,7 @@
       },
       "link": {
         "title": "Associer {name}",
-        "description": "Sur la PS5, ouvrez Paramètres → Système → Lecture à distance → Associer un appareil et saisissez le code PIN à 8 chiffres.\n\nID de compte PSN : saisissez-le si vous le connaissez (numérique). Sinon, laissez le champ vide et collez plutôt un jeton NPSSO : connectez-vous sur playstation.com, puis ouvrez {sso_url} et copiez la valeur après « npsso ». Case cochée, le jeton active aussi le cloud PSN facultatif (jeu, trophées, statut en ligne) et reste dans Home Assistant pour que la connexion se renouvelle d'elle-même. Case décochée, le jeton ne sert qu'une fois à trouver l'ID et n'est pas enregistré.",
+        "description": "Sur la PS5, ouvrez Paramètres → Système → Lecture à distance, activez la lecture à distance, puis choisissez Associer un appareil et saisissez le code PIN à 8 chiffres.\n\nID de compte PSN : saisissez-le si vous le connaissez (numérique). Sinon, laissez le champ vide et collez plutôt un jeton NPSSO : connectez-vous sur playstation.com, puis ouvrez {sso_url} et copiez la valeur après « npsso ». Case cochée, le jeton active aussi le cloud PSN facultatif (jeu, trophées, statut en ligne) et reste dans Home Assistant pour que la connexion se renouvelle d'elle-même. Case décochée, le jeton ne sert qu'une fois à trouver l'ID et n'est pas enregistré.",
         "data": {
           "account_id": "ID de compte PSN",
           "npsso": "Jeton NPSSO (à la place de l'ID de compte)",

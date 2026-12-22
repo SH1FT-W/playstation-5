@@ -14,7 +14,7 @@
       },
       "link": {
         "title": "{name} koppelen",
-        "description": "Open op de PS5 Instellingen → Systeem → Remote Play → Apparaat koppelen en voer de pincode van 8 cijfers in.\n\nPSN-account-ID: vul deze in als je hem kent (numeriek). Laat het veld anders leeg en plak in plaats daarvan een NPSSO-token: log in op playstation.com, open {sso_url} en kopieer de waarde na \"npsso\". Met het vinkje aan zet het token ook de optionele PSN-cloud aan (game, trofeeën, onlinestatus) en blijft het in Home Assistant, zodat de aanmelding zichzelf vernieuwt. Zonder vinkje wordt het token maar één keer gebruikt om de ID op te zoeken en niet opgeslagen.",
+        "description": "Open op de PS5 Instellingen → Systeem → Remote Play, schakel Remote Play in, kies dan Apparaat koppelen en voer de pincode van 8 cijfers in.\n\nPSN-account-ID: vul deze in als je hem kent (numeriek). Laat het veld anders leeg en plak in plaats daarvan een NPSSO-token: log in op playstation.com, open {sso_url} en kopieer de waarde na \"npsso\". Met het vinkje aan zet het token ook de optionele PSN-cloud aan (game, trofeeën, onlinestatus) en blijft het in Home Assistant, zodat de aanmelding zichzelf vernieuwt. Zonder vinkje wordt het token maar één keer gebruikt om de ID op te zoeken en niet opgeslagen.",
         "data": {
           "account_id": "PSN-account-ID",
           "npsso": "NPSSO-token (in plaats van de account-ID)",

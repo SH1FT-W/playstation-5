@@ -298,3 +298,51 @@ async def test_user_flow_hides_consoles_already_set_up(
     field = next(k for k in result["data_schema"].schema if k == "host")
     assert field.default is vol.UNDEFINED
     assert result["data_schema"].schema[field] is str
+
+
+def suggested(result) -> dict:
+    """What the form shows after an error (suggested values win over defaults in the frontend)."""
+    return {
+        str(key): key.description["suggested_value"]
+        for key in result["data_schema"].schema
+        if key.description and "suggested_value" in key.description
+    }
+
+
+async def test_errors_keep_what_was_typed(hass: HomeAssistant, console: Console) -> None:
+    """A wrong PIN must not cost the 19-digit ID and the 64-character token; only the PIN is typed again."""
+    good = console.answer
+    console.answer = None
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "192.0.2.99"})
+    assert suggested(result) == {"host": "192.0.2.99"}
+    console.answer = good
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST})
+    assert suggested(result) == {}
+
+    console.register_error = PS5AuthError("wrong PIN")
+    typed = {**LINK, "npsso": "x" * 64, "psn_cloud": False}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], typed)
+    assert result["errors"] == {"base": "link_failed"}
+    assert suggested(result) == {"account_id": LINK["account_id"], "npsso": "x" * 64, "psn_cloud": False}
+
+
+async def test_reconfigure_keeps_the_address(hass: HomeAssistant, setup: MockConfigEntry, console: Console) -> None:
+    result = await setup.start_reconfigure_flow(hass)
+    console.answer = None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": "192.0.2.77"})
+    assert suggested(result) == {"host": "192.0.2.77"}
+
+
+async def test_setup_again_after_an_abandoned_dialog(hass: HomeAssistant, console: Console) -> None:
+    """The browser or app closed at the PIN step (for example to fetch the NPSSO token) leaves its flow open, and a
+    discovered console has one as well. Neither may block adding the console by hand."""
+    info = DhcpServiceInfo(ip=HOST, hostname="ps5-123", macaddress="aabbccddeeff")
+    await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_DHCP}, data=info)
+    for _ in range(2):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": HOST})
+        assert result["type"] is FlowResultType.FORM and result["step_id"] == "link"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], LINK)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert not hass.config_entries.flow.async_progress()  # the others end with it

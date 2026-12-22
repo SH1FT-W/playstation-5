@@ -14,7 +14,7 @@
       },
       "link": {
         "title": "Associa {name}",
-        "description": "Sulla PS5 apri Impostazioni → Sistema → Riproduzione remota → Associa dispositivo e inserisci il PIN di 8 cifre.\n\nID account PSN: inseriscilo se lo conosci (numerico). Altrimenti lascia il campo vuoto e incolla invece un token NPSSO: accedi a playstation.com, apri {sso_url} e copia il valore dopo \"npsso\". Con la casella selezionata il token attiva anche il cloud PSN facoltativo (gioco, trofei, stato online) e resta in Home Assistant, così l'accesso si rinnova da solo. Senza la casella il token serve una sola volta per trovare l'ID e non viene salvato.",
+        "description": "Sulla PS5 apri Impostazioni → Sistema → Riproduzione remota, attiva la riproduzione remota, poi scegli Associa dispositivo e inserisci il PIN di 8 cifre.\n\nID account PSN: inseriscilo se lo conosci (numerico). Altrimenti lascia il campo vuoto e incolla invece un token NPSSO: accedi a playstation.com, apri {sso_url} e copia il valore dopo \"npsso\". Con la casella selezionata il token attiva anche il cloud PSN facoltativo (gioco, trofei, stato online) e resta in Home Assistant, così l'accesso si rinnova da solo. Senza la casella il token serve una sola volta per trovare l'ID e non viene salvato.",
         "data": {
           "account_id": "ID account PSN",
           "npsso": "Token NPSSO (al posto dell'ID account)",

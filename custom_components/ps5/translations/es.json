@@ -14,7 +14,7 @@
       },
       "link": {
         "title": "Vincular {name}",
-        "description": "En la PS5, abre Ajustes → Sistema → Uso a distancia → Vincular dispositivo e introduce el PIN de 8 dígitos.\n\nID de cuenta de PSN: introdúcela si la conoces (numérica). Si no, deja el campo vacío y pega en su lugar un token NPSSO: inicia sesión en playstation.com, abre {sso_url} y copia el valor que sigue a \"npsso\". Con la casilla marcada, el token también activa la nube de PSN opcional (juego, trofeos, estado en línea) y se queda en Home Assistant para que el inicio de sesión se renueve solo. Sin marcar, el token solo se usa una vez para buscar la ID y no se guarda.",
+        "description": "En la PS5, abre Ajustes → Sistema → Uso a distancia, activa el uso a distancia, elige después Vincular dispositivo e introduce el PIN de 8 dígitos.\n\nID de cuenta de PSN: introdúcela si la conoces (numérica). Si no, deja el campo vacío y pega en su lugar un token NPSSO: inicia sesión en playstation.com, abre {sso_url} y copia el valor que sigue a \"npsso\". Con la casilla marcada, el token también activa la nube de PSN opcional (juego, trofeos, estado en línea) y se queda en Home Assistant para que el inicio de sesión se renueve solo. Sin marcar, el token solo se usa una vez para buscar la ID y no se guarda.",
         "data": {
           "account_id": "ID de cuenta de PSN",
           "npsso": "Token NPSSO (en lugar de la ID de cuenta)",
