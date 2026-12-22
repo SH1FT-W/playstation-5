@@ -1,2 +1,4 @@
 homeassistant==2026.9.3
 pytest-homeassistant-custom-component==0.13.366
+# As pinned by Home Assistant 2026.9.3; version 10 dropped recover_adapter, which the test package patches
+habluetooth==6.26.11
