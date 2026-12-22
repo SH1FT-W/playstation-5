@@ -195,3 +195,26 @@ async def test_control_busy_is_not_auth(ps5: FakePS5) -> None:
     ps5.fault = "ctrl-80108b10"
     with pytest.raises(P.PS5BusyError):
         await P.async_standby("127.0.0.1", REGIST_KEY, RP_KEY)
+
+
+async def test_standby_waits_until_control_is_ready(ps5: FakePS5) -> None:
+    """#6: some consoles reset a control connection that comes right after the session request."""
+    ps5.on, ps5.control_ready_after = True, 0.03
+    await P.async_standby("127.0.0.1", REGIST_KEY, RP_KEY)
+    assert ps5.standby_received
+
+
+async def test_standby_repeats_the_control_connection(ps5: FakePS5) -> None:
+    """#6: still not ready after the first pause: connect again with the same nonce, no second session request."""
+    ps5.on, ps5.control_ready_after = True, 0.2
+    await P.async_standby("127.0.0.1", REGIST_KEY, RP_KEY)
+    assert ps5.standby_received
+    assert ps5.control_attempts == 2
+
+
+@pytest.mark.parametrize("message", [None, P.MSG_LOGIN_PIN_REQUEST])
+async def test_standby_without_session_id(ps5: FakePS5, message: int | None) -> None:
+    """#6: a console that wants a login first (or shows the power loss dialog) sends no session ID."""
+    ps5.on, ps5.session_message = True, message
+    await P.async_standby("127.0.0.1", REGIST_KEY, RP_KEY, seconds=0.3)
+    assert ps5.standby_received

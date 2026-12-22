@@ -24,6 +24,10 @@ class FakePS5:
         self.busy = False
         # Failure of the control session: <init|ctrl>-<reset|hang|close|reason code>
         self.fault = ""
+        # Seconds after the session request in which the console resets control connections (dhleong/playactor#72)
+        self.control_ready_after = 0.0
+        self.control_attempts = 0
+        self.session_message: int | None = P.MSG_SESSION_ID  # None: only heartbeats, no session ID
         self.woken_with: str | None = None
         self.standby_received = False
         self.ddp_port = 0
@@ -92,6 +96,7 @@ class FakePS5:
                 await self._register(head, reader, writer)
             elif first.startswith(b"GET /sie/ps5/rp/sess/init"):
                 self._nonce = os.urandom(16)
+                self._init_at = asyncio.get_running_loop().time()
                 ok = f"RP-Registkey: {REGIST_KEY}".encode() in head
                 if self.busy:
                     writer.write(b"HTTP/1.1 403 Forbidden\r\nRP-Application-Reason: 80108b10\r\n\r\n")
@@ -102,6 +107,10 @@ class FakePS5:
                 else:
                     writer.write(b"HTTP/1.1 403 Forbidden\r\nRP-Application-Reason: 80108b02\r\n\r\n")
             elif first.startswith(b"GET /sie/ps5/rp/sess/ctrl"):
+                self.control_attempts += 1
+                if asyncio.get_running_loop().time() - self._init_at < self.control_ready_after:
+                    self.reset(writer)
+                    return
                 await self._control(head, reader, writer)
             await writer.drain()
         except (asyncio.IncompleteReadError, ConnectionError):
@@ -154,8 +163,11 @@ class FakePS5:
         writer.write(b"HTTP/1.1 200 OK\r\nRP-Server-Type: " + b64encode(server_type) + b"\r\n\r\n")
         # erst ein Herzschlag, dann die Sitzungs-ID
         writer.write(struct.pack("!IHxx", 0, P.MSG_HEARTBEAT_REQUEST))
-        session_id = server.encrypt(b"\x00\x00session-1234")
-        writer.write(struct.pack("!IHxx", len(session_id), P.MSG_SESSION_ID) + session_id)
+        if self.session_message == P.MSG_SESSION_ID:
+            session_id = server.encrypt(b"\x00\x00session-1234")
+            writer.write(struct.pack("!IHxx", len(session_id), P.MSG_SESSION_ID) + session_id)
+        elif self.session_message is not None:
+            writer.write(struct.pack("!IHxx", 0, self.session_message))
         await writer.drain()
         while True:
             frame = await reader.readexactly(8)

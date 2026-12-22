@@ -23,6 +23,11 @@ Ablauf steht in `protocol.py`/`keys.py`/`psn.py`; hier nur, was der Code nicht e
 - Firmware: Version von der Sony-Seite (`firmware.py`) gegen DDP system-version. Kein Installieren von außen.
 - Live 13.10.: Aufwecken ~5 s; Ruhemodus ok. Jede init-Anfrage reserviert Remote Play ~1 Min (danach 403
   80108b10 „belegt“) – also NICHT mit init-Anfragen pollen. Kurz nach dem Aufwachen bricht ctrl ab → Wiederholung.
+- Issue #6 (Ruhemodus geht bei zwei Meldern nicht): fremde Messungen an Firmware 14.10 (dhleong/playactor#72) zeigen
+  ECONNRESET bzw. keine Antwort, wenn ctrl sofort nach init kommt, und Erfolg ab etwa 12 ms; chiaki wartet 10 ms.
+  Daher `CONTROL_PAUSES`, Wiederholung mit derselben Nonce. Ruhemodus geht auch ohne Anmeldung/Sitzungs-ID
+  (playactor#71). 80108bff auf ctrl ist vorübergehend, keine ungültige Kopplung (ps5-mqtt#701). An der Test-Konsole
+  noch ungeprüft.
 - Test gegen das Original pyps4-2ndscreen: Vergleichsskript per uv (pycryptodomex, pyee<9, pyps4-2ndscreen, netifaces
   gestubbt); das frühere `cmp_ps5.py` ist nicht mehr da, bei Bedarf neu schreiben.
 

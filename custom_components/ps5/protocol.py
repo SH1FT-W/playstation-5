@@ -43,10 +43,16 @@ DID_PREFIX = b"\x00\x18\x00\x00\x00\x07\x00\x40\x00\x80"
 STREAM_TYPE_H264 = 1
 
 MSG_SESSION_ID = 0x33
+MSG_LOGIN_PIN_REQUEST = 0x04
 MSG_HEARTBEAT_REQUEST = 0xFE
 MSG_HEARTBEAT_RESPONSE = 0x1FE
 MSG_STANDBY = 0x50
 HEARTBEAT_RESPONSE = b"\x00\x00\x00\x00\x01\xfe\x00\x00"
+
+# Pause before each attempt at the control connection. Right after the session request some consoles reset it or
+# never answer; a few milliseconds later the same request works (measured by others: dhleong/playactor#72, chiaki
+# waits 10 ms and repeats the request after a timeout).
+CONTROL_PAUSES = (0.05, 0.25, 1.0)
 
 
 class PS5Error(Exception):
@@ -455,6 +461,69 @@ def _rejected(step: str, status: int, headers: dict[str, str]) -> PS5Error:
     return PS5Error(text)
 
 
+async def _open_control(
+    host: str, regist_key: str, rp_key: str, nonce: bytes, seconds: float
+) -> tuple[asyncio.StreamReader, asyncio.StreamWriter, SessionCipher]:
+    """Open the control connection, again on a reset or no answer: new connection and cipher, same nonce."""
+    for attempt, pause in enumerate(CONTROL_PAUSES, start=1):
+        await asyncio.sleep(pause)
+        try:
+            session = await _connect_control(host, regist_key, rp_key, nonce, seconds)
+        except (OSError, asyncio.IncompleteReadError) as err:
+            if attempt == len(CONTROL_PAUSES):
+                raise
+            _LOGGER.debug("Rest mode: control connection, attempt %s: %s", attempt, _reason(err))
+        else:
+            _LOGGER.debug("Rest mode: control connection accepted (attempt %s)", attempt)
+            return session
+    raise AssertionError  # pragma: no cover  # the last attempt returns or raises
+
+
+async def _connect_control(
+    host: str, regist_key: str, rp_key: str, nonce: bytes, seconds: float
+) -> tuple[asyncio.StreamReader, asyncio.StreamWriter, SessionCipher]:
+    cipher = SessionCipher(rp_aes_key(nonce, bytes.fromhex(rp_key)), rp_nonce(nonce))
+    reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT, family=socket.AF_INET), seconds)
+    try:
+        writer.write(_http_get("/sie/ps5/rp/sess/ctrl", session_headers(host, regist_key, cipher)))
+        await writer.drain()
+        status, headers = await _read_head(reader, seconds)
+        if status != 200 or "rp-server-type" not in headers:
+            raise _rejected("control connection", status, headers)
+        cipher.decrypt(b64decode(headers["rp-server-type"]))
+    except BaseException:
+        writer.close()
+        raise
+    return reader, writer, cipher
+
+
+async def _wait_for_session(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter, cipher: SessionCipher, seconds: float
+) -> bool:
+    """Answer heartbeats until the session ID comes. False: it does not, the console wants a login first.
+
+    That happens for example while the PS5 shows "was not turned off properly", or for a user with a passcode. The
+    console takes rest mode without a login (measured by others: dhleong/playactor#71).
+    """
+    try:
+        async with asyncio.timeout(seconds):
+            while True:
+                head = await reader.readexactly(8)
+                length, msg_type = struct.unpack("!IH", head[:6])
+                payload = await reader.readexactly(length) if length else b""
+                _LOGGER.debug("Rest mode: message 0x%02x, %s bytes", msg_type, length)
+                if payload:
+                    cipher.decrypt(payload)
+                if msg_type == MSG_HEARTBEAT_REQUEST:
+                    writer.write(build_message(cipher, MSG_HEARTBEAT_RESPONSE, HEARTBEAT_RESPONSE))
+                elif msg_type == MSG_SESSION_ID:
+                    return True
+                elif msg_type == MSG_LOGIN_PIN_REQUEST:
+                    return False
+    except TimeoutError:
+        return False
+
+
 async def async_standby(host: str, regist_key: str, rp_key: str, seconds: float = 5.0) -> None:
     """Steuer-Sitzung öffnen, auf die Sitzungs-ID warten, Ruhemodus senden."""
     base = {"Host": f"{host}:{RP_PORT}", "User-Agent": USER_AGENT, "Content-Length": "0", "RP-Version": RP_VERSION}
@@ -474,36 +543,14 @@ async def async_standby(host: str, regist_key: str, rp_key: str, seconds: float 
             raise _rejected(step, status, headers)
         _LOGGER.debug("Rest mode: session request accepted")
         nonce = b64decode(headers["rp-nonce"])
-        cipher = SessionCipher(rp_aes_key(nonce, bytes.fromhex(rp_key)), rp_nonce(nonce))
 
         # 2. Steuer-Sitzung: dieselbe TCP-Verbindung trägt danach die Nachrichten
         step = "control connection"
-        reader, writer = await asyncio.wait_for(asyncio.open_connection(host, RP_PORT, family=socket.AF_INET), seconds)
+        reader, writer, cipher = await _open_control(host, regist_key, rp_key, nonce, seconds)
         try:
-            writer.write(_http_get("/sie/ps5/rp/sess/ctrl", session_headers(host, regist_key, cipher)))
-            await writer.drain()
-            status, headers = await _read_head(reader, seconds)
-            if status != 200 or "rp-server-type" not in headers:
-                raise _rejected(step, status, headers)
-            _LOGGER.debug("Rest mode: control connection accepted")
-            cipher.decrypt(b64decode(headers["rp-server-type"]))
-
             step = "waiting for the session ID"
-            deadline = asyncio.get_running_loop().time() + seconds
-            while True:
-                remaining = deadline - asyncio.get_running_loop().time()
-                if remaining <= 0:
-                    raise TimeoutError
-                head = await asyncio.wait_for(reader.readexactly(8), remaining)
-                length, msg_type = struct.unpack("!IH", head[:6])
-                payload = await asyncio.wait_for(reader.readexactly(length), remaining) if length else b""
-                _LOGGER.debug("Rest mode: message 0x%02x, %s bytes", msg_type, length)
-                if payload:
-                    cipher.decrypt(payload)
-                if msg_type == MSG_HEARTBEAT_REQUEST:
-                    writer.write(build_message(cipher, MSG_HEARTBEAT_RESPONSE, HEARTBEAT_RESPONSE))
-                elif msg_type == MSG_SESSION_ID:
-                    break
+            if not await _wait_for_session(reader, writer, cipher, seconds):
+                _LOGGER.debug("Rest mode: no session ID, sending the command anyway")
             step = "sending the rest mode command"
             writer.write(build_message(cipher, MSG_STANDBY))
             await writer.drain()
@@ -511,6 +558,9 @@ async def async_standby(host: str, regist_key: str, rp_key: str, seconds: float 
             try:
                 await asyncio.wait_for(reader.read(), seconds)
                 _LOGGER.debug("Rest mode: command sent, the PS5 ended the session")
+            except ConnectionError:
+                # Sent before the reset; whether the console obeys shows in its status, the coordinator checks that
+                _LOGGER.debug("Rest mode: command sent, the PS5 reset the session")
             except TimeoutError:
                 _LOGGER.debug("Rest mode: command sent, but the PS5 did not end the session")
         finally:
