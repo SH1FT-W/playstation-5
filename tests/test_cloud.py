@@ -246,6 +246,18 @@ async def test_token_expired_creates_repair(
     await hass.async_block_till_done()
 
 
+async def test_repair_removed_with_the_entry(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    mock_psn(aioclient_mock, token_status=400)
+    entry = await _setup(hass)
+    issue = (DOMAIN, issue_id(entry.entry_id))
+    assert issue in ir.async_get(hass).issues
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert issue not in ir.async_get(hass).issues
+
+
 async def test_expiring_soon_warns(hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker) -> None:
     mock_psn(aioclient_mock, refresh_expires_in=3 * 86400)
     entry = await _setup(hass)

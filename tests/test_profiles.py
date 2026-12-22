@@ -12,9 +12,10 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.ps5 import psn
@@ -658,3 +659,34 @@ async def test_no_count_after_unload(
         await hass.async_block_till_done()
     delay_save.assert_not_called()
     assert tracker.day.on == before
+
+
+async def test_remove_after_failed_setup(
+    hass: HomeAssistant,
+    console: Console,
+    aioclient_mock: AiohttpClientMocker,
+    freezer: FrozenDateTimeFactory,
+    hass_storage: dict[str, Any],
+) -> None:
+    """The setup fails with a save of the play time still waiting: it must not come after the removal."""
+    mock_all(aioclient_mock)
+    entry = MockConfigEntry(domain=DOMAIN, title="PS5-123", data=CLOUD_DATA, subentries_data=[SUBENTRY])
+    entry.add_to_hass(hass)
+    with patch.object(hass.config_entries, "async_forward_entry_setups", side_effect=HomeAssistantError("failed")):
+        await hass.config_entries.async_setup(entry.entry_id)
+    await hass.config_entries.async_remove(entry.entry_id)
+    freezer.tick(120)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert not [key for key in hass_storage if key.startswith(f"{DOMAIN}.")]
+
+
+async def test_remove_deletes_an_unreadable_file(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """Never loaded entry and files written by a newer version (after a downgrade)."""
+    entry = MockConfigEntry(domain=DOMAIN, title="PS5-123", data=CLOUD_DATA, subentries_data=[SUBENTRY])
+    entry.add_to_hass(hass)
+    keys = [storage_key(entry.entry_id), *(storage_key(entry.entry_id, sid) for sid in entry.subentries)]
+    for key in keys:
+        hass_storage[key] = {"version": 99, "minor_version": 1, "key": key, "data": {}}
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert not set(keys) & hass_storage.keys()

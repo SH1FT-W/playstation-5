@@ -6,9 +6,11 @@ from typing import Any
 
 from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 
-from .cloud import PSNCoordinator, profiles_of
+from .cloud import PSNCoordinator, issue_id, profiles_of
 from .const import CONF_PSN_TOKEN, DOMAIN, SUBENTRY_PROFILE
 from .coordinator import PS5ConfigEntry, PS5Coordinator
 from .entity import async_register_ps5_device
@@ -100,8 +102,12 @@ async def async_unload_entry(hass: HomeAssistant, entry: PS5ConfigEntry) -> bool
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: PS5ConfigEntry) -> None:
-    """Delete the stored play time together with the entry, also that of its profiles (current and known)."""
-    stored = await Store[dict[str, Any]](hass, STORAGE_VERSION, storage_key(entry.entry_id)).async_load() or {}
+    """Delete the PSN repair notice and the stored play time with the entry, also that of its profiles."""
+    ir.async_delete_issue(hass, DOMAIN, issue_id(entry.entry_id))
+    try:
+        stored = await Store[dict[str, Any]](hass, STORAGE_VERSION, storage_key(entry.entry_id)).async_load() or {}
+    except HomeAssistantError:  # e.g. written by a newer version: delete it all the same
+        stored = {}
     known = {str(sid) for sid in stored.get("profiles") or []}
     for subentry_id in known | {profile.subentry_id for profile in profiles_of(entry)}:
         await async_remove_store(hass, entry.entry_id, subentry_id)

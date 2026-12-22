@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix:** Removing the PS5 left the notice about the expired PSN login under Repairs until the next restart. It now goes
+  with it.
+
 ## 26.12.8 – 22.12.2026
 
 - **Fix:** Switching off also works on consoles that reset the connection right after the session request. Home Assistant

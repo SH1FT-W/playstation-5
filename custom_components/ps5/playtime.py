@@ -11,7 +11,7 @@ PS5 according to its PSN presence (fetched every minute), "in game" while that p
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -124,7 +124,7 @@ class PlayTimeTracker:
             async_track_time_change(self.hass, self._on_midnight, hour=0, minute=0, second=0),
         ]
         # Via the entry as well, so the listeners also go away when the setup fails after this point
-        entry.async_on_unload(self._close)
+        entry.async_on_unload(self._on_entry_unload)
 
     @callback
     def _close(self) -> None:
@@ -133,6 +133,14 @@ class PlayTimeTracker:
         for unsub in self._unsubs:
             unsub()
         self._unsubs = []
+
+    @callback
+    def _on_entry_unload(self) -> Coroutine[Any, Any, None] | None:
+        """Still open here means the setup failed: write now, a delayed save would outlive a removal of the entry."""
+        if self._closed:
+            return None
+        self._close()
+        return self.async_save()
 
     async def async_save(self) -> None:
         await self._store.async_save(self._data())
