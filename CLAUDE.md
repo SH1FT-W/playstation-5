@@ -8,7 +8,6 @@ Alternative zur App ps5-mqtt. Lizenz GPLv3 (Protokoll und Schlüsseltabellen aus
   Tokens, Heimnetz-Details, lokalen Pfade). Testdaten bleiben fiktiv (192.0.2.x, aa:bb:cc:dd:ee:ff, Konsolenname
   PS5-123, erfundene Konto-IDs und Online-Namen).
 - README, CHANGELOG, Release-Notizen, Issue-Texte und Commit-Texte auf Englisch.
-- Lokal committen ok, Push und Releases nur nach Rückfrage.
 
 ## Protokoll (13.10.2026, gegen pyremoteplay 0.7.6 byte-genau verglichen)
 
@@ -32,7 +31,6 @@ Ablauf steht in `protocol.py`/`keys.py`/`psn.py`; hier nur, was der Code nicht e
   gestubbt); das frühere `cmp_ps5.py` ist nicht mehr da, bei Bedarf neu schreiben.
 
 ## Version
-Versionen über `tools/next-version` (globale Regeln), Tag/Titel ohne v = genau die manifest-Version;
 `CHANGELOG.md` `## YY.M.N – DD.MM.YYYY`, englisch. Die Versions-Badge im README liest die manifest.json selbst.
 
 ## Prüfen
