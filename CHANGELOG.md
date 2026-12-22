@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-- **Beta, please test:** Switching off should also work on consoles that reset the connection right after the session
-  request. Home Assistant now waits a moment before it opens the control connection and repeats it on a reset or no
-  answer, and it sends rest mode even if the console names no session (user with a passcode, "was not turned off
-  properly" dialog). Built from measurements by other projects, not confirmed yet on a console with this problem.
-  Refs #6
+- **Fix:** Switching off also works on consoles that reset the connection right after the session request. Home Assistant
+  now waits a moment before it opens the control connection and repeats it on a reset or no answer, and it sends rest
+  mode even if the console names no session (user with a passcode, "was not turned off properly" dialog). Confirmed by
+  a user with this problem. Refs #6
 - **Fix:** The power switch no longer shows "off" while the console is still on because it did not accept rest mode.
   Home Assistant keeps trying as before (up to five attempts), but the switch and the media player now stay "on" and
   the status sensor shows `changing` until the console accepts. Before, they showed "off" for up to four minutes, so
