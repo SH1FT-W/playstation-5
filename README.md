@@ -104,6 +104,7 @@ What Sony shows decides what you get:
 - What Sony hides stays **unavailable** in Home Assistant. The log says once which part is hidden, and again once it is visible. No repair, nothing else stops.
 - PSN does not say which PS5 a profile is on. A friend on their own PS5 counts as "on this PS5" while yours happens to be on too. With "appear offline" a profile only counts while it plays a game.
 - Each profile adds one request a minute (presence) and a few every 15 minutes (trophies, profile; the latest trophy only when the counts change).
+- The console's media player shows the game and cover of whoever is playing: the console's account first, then the profiles in the order they were added. Below the title it shows that player's online ID (attribute `app_name`). The console's own game sensor and cover image stay with the console's account.
 - Remove a profile with the three dots on its entry. Its device, entities and play time go with it.
 
 <a id="wake-from-fully-off"></a>

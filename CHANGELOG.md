@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **New:** The media player shows the game and cover of whoever is playing. If the console's account is not in a game,
+  it uses the first additional PSN profile that plays on a PS5 while the console is on.
+- **New:** The media player shows the online ID of whoever is playing below the title (attribute `app_name`, which
+  repeated the title before).
+
 ## 26.12.9 – 22.12.2026
 
 - **Fix:** Removing the PS5 left the notice about the expired PSN login under Repairs until the next restart. It now goes
