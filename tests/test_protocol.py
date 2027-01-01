@@ -60,7 +60,7 @@ def test_wake_credential(digits: str, credential: str) -> None:
 @pytest.mark.parametrize("digits", ["", "xyz12345", "0x123456", "12_34567", " 1234567"])
 def test_wake_credential_rejects_other_text(digits: str) -> None:
     """No hex number: an error that does not repeat the key."""
-    with pytest.raises(ValueError, match="^Registration key is not a hex number$"):
+    with pytest.raises(ValueError, match=r"^Registration key is not a hex number$"):
         P.wake_credential(digits.encode().hex())
 
 
