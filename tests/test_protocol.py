@@ -48,6 +48,22 @@ async def test_wakeup(ps5: FakePS5) -> None:
     assert ps5.woken_with == str(int("abcd1234", 16))
 
 
+@pytest.mark.parametrize(
+    ("digits", "credential"),
+    [("abcd1234", "2882343476"), ("01234567", "19088743"), ("1234567", "19088743"), ("00AB", "171"), ("f", "15")],
+)
+def test_wake_credential(digits: str, credential: str) -> None:
+    """The registration key is a number in hex digits, some consoles send it with an odd number of them (#7)."""
+    assert P.wake_credential(digits.encode().hex()) == credential
+
+
+@pytest.mark.parametrize("digits", ["", "xyz12345", "0x123456", "12_34567", " 1234567"])
+def test_wake_credential_rejects_other_text(digits: str) -> None:
+    """No hex number: an error that does not repeat the key."""
+    with pytest.raises(ValueError, match="^Registration key is not a hex number$"):
+        P.wake_credential(digits.encode().hex())
+
+
 async def test_register(ps5: FakePS5) -> None:
     reg = await P.async_register("127.0.0.1", "1234567890123456789", PIN)
     assert (reg.regist_key, reg.rp_key, reg.nickname) == (REGIST_KEY, RP_KEY, "PS5-Test")

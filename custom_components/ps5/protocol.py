@@ -224,8 +224,14 @@ async def async_discover(seconds: float = 2.0) -> dict[str, PS5Status]:
 
 
 def wake_credential(regist_key: str) -> str:
-    """RegistKey (Hex-Text eines Hex-Texts) → Dezimalzahl für „user-credential“."""
-    return str(int.from_bytes(bytes.fromhex(bytes.fromhex(regist_key).decode()), "big"))
+    """Registration key (hex text of a number in hex digits) as the decimal number for "user-credential".
+
+    The number may have an odd number of digits (#7), so it is not read as pairs of bytes.
+    """
+    digits = bytes.fromhex(regist_key)
+    if not digits or not set(digits) <= set(b"0123456789abcdefABCDEF"):
+        raise ValueError("Registration key is not a hex number")
+    return str(int(digits, 16))
 
 
 async def async_wakeup(host: str, regist_key: str) -> None:

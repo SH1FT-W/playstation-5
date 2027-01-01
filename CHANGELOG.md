@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fix:** Switching on from rest mode failed on some consoles with "fromhex() arg must contain an even number of
+  hexadecimal digits" because their registration key has an odd number of digits. No new link needed. Refs #7
+
 ## 26.12.9 – 22.12.2026
 
 - **Fix:** Removing the PS5 left the notice about the expired PSN login under Repairs until the next restart. It now goes
