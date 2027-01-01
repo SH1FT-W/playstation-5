@@ -690,3 +690,90 @@ async def test_remove_deletes_an_unreadable_file(hass: HomeAssistant, hass_stora
         hass_storage[key] = {"version": 99, "minor_version": 1, "key": key, "data": {}}
     await hass.config_entries.async_remove(entry.entry_id)
     assert not set(keys) & hass_storage.keys()
+
+
+# --- Media player: the game of whoever is playing ---
+
+E_PLAYER = "media_player.ps5_123"
+IDLE_PRESENCE = {
+    "basicPresence": {
+        "availability": "unavailable",
+        "primaryPlatformInfo": {"onlineStatus": "offline", "platform": "PS5"},
+    }
+}
+
+
+async def _player(
+    hass: HomeAssistant, mock: AiohttpClientMocker, owner: dict[str, Any], **friend: Any
+) -> tuple[str, Any, Any, Any]:
+    mock_psn(mock, presence=owner)
+    mock_profile(mock, **friend)
+    await _setup(hass)
+    state = hass.states.get(E_PLAYER)
+    assert state is not None
+    attrs = state.attributes
+    return state.state, attrs.get("media_title"), attrs.get("app_id"), attrs.get("entity_picture")
+
+
+async def test_player_shows_profile_game(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """The console's account is idle, a profile plays: its title, title ID and cover; the game sensor stays empty."""
+    console.answer = status(on=True)
+    assert await _player(hass, aioclient_mock, IDLE_PRESENCE) == (
+        "playing",
+        "Example Kart",
+        "PPSA01234_00",
+        "https://image.api.playstation.com/kart.png",
+    )
+    assert (state := hass.states.get("sensor.ps5_123_game")) is not None
+    assert state.state == "unknown"
+    assert (player := hass.states.get(E_PLAYER)) is not None
+    assert player.attributes["app_name"] == ONLINE_ID
+
+
+async def test_player_prefers_console_account(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    console.answer = status(on=True)
+    _, title, _, _ = await _player(hass, aioclient_mock, PRESENCE)
+    assert title == PRESENCE["basicPresence"]["gameTitleInfoList"][0]["titleName"]
+    assert (player := hass.states.get(E_PLAYER)) is not None
+    assert player.attributes["app_name"] == PROFILE["onlineId"]
+
+
+async def test_player_without_online_id_keeps_title(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Without the PSN cloud nobody knows who plays: the title as before."""
+    console.answer = status(on=True, app=("Local Game", "PPSA00001_00"))
+    await _setup(hass, ENTRY_DATA, profile=False)
+    assert (player := hass.states.get(E_PLAYER)) is not None
+    assert (player.attributes["media_title"], player.attributes["app_name"]) == ("Local Game", "Local Game")
+
+
+async def test_player_ignores_profile_not_on_this_console(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """A game on a PS4 does not count."""
+    console.answer = status(on=True)
+    basic = FRIEND_PRESENCE["basicPresence"]
+    ps4 = {"basicPresence": {**basic, "primaryPlatformInfo": {"onlineStatus": "online", "platform": "PS4"}}}
+    state, title, _, cover = await _player(hass, aioclient_mock, IDLE_PRESENCE, presence=ps4)
+    assert (state, title, cover) == ("on", None, None)
+
+
+async def test_player_ignores_profile_while_console_rests(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    console.answer = status(on=False)
+    state, title, _, cover = await _player(hass, aioclient_mock, IDLE_PRESENCE)
+    assert (state, title, cover) == ("off", None, None)
+
+
+async def test_player_ignores_failed_profile(
+    hass: HomeAssistant, console: Console, aioclient_mock: AiohttpClientMocker
+) -> None:
+    console.answer = status(on=True)
+    state, title, _, _ = await _player(hass, aioclient_mock, IDLE_PRESENCE, presence_status=500)
+    assert (state, title) == ("on", None)

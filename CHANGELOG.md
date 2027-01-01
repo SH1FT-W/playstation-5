@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **New:** The media player shows the game and cover of whoever is playing. If the console's account is not in a game,
+  it uses the first additional PSN profile that plays on a PS5 while the console is on.
+- **New:** The media player shows the online ID of whoever is playing below the title (attribute `app_name`, which
+  repeated the title before).
 - **Fix:** Switching on from rest mode failed on some consoles with "fromhex() arg must contain an even number of
   hexadecimal digits" because their registration key has an odd number of digits. No new link needed. Refs #7
 
